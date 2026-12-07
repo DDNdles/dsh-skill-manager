@@ -169,7 +169,9 @@
       "plugin": "プラグイン"
     },
     "probe": {
+      "rowTitle": "接続チェック",
       "test": "疎通確認",
+      "testShort": "テスト",
       "testAll": "一括疎通確認",
       "testDraft": "接続テスト",
       "okSummary": "疎通成功 · {ms} ms · {count} ツール検出",

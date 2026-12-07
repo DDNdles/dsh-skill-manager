@@ -5,13 +5,12 @@ import {
   IconChevronDownOutlineRegular,
   IconEditOutlineRegular,
   IconEllipsisOutlineRegular,
+  IconGaugeOutlineRegular,
   IconLoadingOutlineRegular,
-  IconPlayOutlineRegular,
   IconPlusOutlineRegular,
   IconRefreshOutlineRegular,
   IconSearchOutlineRegular,
   IconTrashOutlineRegular,
-  IconUploadOutlineRegular,
   IconWarningOutlineRegular,
   Input,
   Menu,
@@ -296,21 +295,20 @@ function McpServerRow({
 
         <div className="dsm-row-controls">
           <Tooltip label={t('mcp.probe.test')} side="bottom" portal>
-            <Button
-              variant="ghost"
-              size="sm"
+            <button
+              type="button"
+              className="dsm-action-pill is-compact"
               disabled={probing || busy}
-              icon={
-                probing ? (
-                  <IconLoadingOutlineRegular size={14} className="dsm-spin" />
-                ) : (
-                  <IconPlayOutlineRegular size={14} />
-                )
-              }
+              aria-label={t('mcp.probe.test')}
               onClick={onProbe}
             >
-              {t('mcp.probe.test')}
-            </Button>
+              {probing ? (
+                <IconLoadingOutlineRegular size={13} className="dsm-spin" />
+              ) : (
+                <IconGaugeOutlineRegular size={13} />
+              )}
+              <span>{t('mcp.probe.testShort')}</span>
+            </button>
           </Tooltip>
 
           <Switch
@@ -446,20 +444,15 @@ export function McpSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
   const [query, setQuery] = useState('');
   const [filterTab, setFilterTab] = useState<McpFilterTab>('all');
   const [filterMenuOpen, setFilterMenuOpen] = useState(false);
-  const [addMenuOpen, setAddMenuOpen] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [uninstallTarget, setUninstallTarget] = useState<McpServerItem | null>(null);
 
-  // Add/Edit modal
+  // Edit modal
   const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState<McpFormState>(emptyForm);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [draftProbe, setDraftProbe] = useState<McpProbeSummary | null>(null);
   const [draftProbing, setDraftProbing] = useState(false);
-
-  // JSON import modal
-  const [importOpen, setImportOpen] = useState(false);
-  const [importJson, setImportJson] = useState('');
 
   const pushToast = useCallback((text: string, tone: 'default' | 'success' = 'success') => {
     setToast({ seq: Date.now(), text, tone });
@@ -634,32 +627,6 @@ export function McpSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
     }
   }, [ctx, form, pushToast, t]);
 
-  const handleImportJson = useCallback(async () => {
-    if (!importJson.trim()) return;
-    setBusyId('__import__');
-    setError('');
-    try {
-      const res = await rpc<{
-        imported: string[];
-        errors: Array<{ name: string; message: string }>;
-        catalog: McpCatalogResponse;
-      }>(ctx, 'importMcpJson', { json: importJson });
-      setCatalog(res.catalog);
-      if (res.errors.length > 0) {
-        setError(res.errors.map((e) => `${e.name}: ${e.message}`).join(' · '));
-      }
-      if (res.imported.length > 0) {
-        pushToast(t('mcp.import.done', { count: res.imported.length }));
-        setImportJson('');
-        setImportOpen(false);
-      }
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t('errors.save'));
-    } finally {
-      setBusyId(null);
-    }
-  }, [ctx, importJson, pushToast, t]);
-
   const filteredServers = useMemo(() => {
     const list = catalog?.servers ?? [];
     const needle = query.trim().toLowerCase();
@@ -686,40 +653,32 @@ export function McpSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
   }, [catalog?.servers, filterTab, query]);
 
   const filterLabel = t(`mcp.filter.${filterTab}`);
-  const summary = catalog?.summary;
 
   return (
     <div className="dsm" data-testid="dsh-skill-manager-mcp">
-      {/* Row 1: Quiet connectivity summary + Probe All action */}
+      {/* Row 1: Minimal connectivity check row */}
       <div className="dsm-row">
         <div className="dsm-row-text">
-          <div className="dsm-row-title">{t('mcp.probe.testAll')}</div>
-          <div className="dsm-row-desc">
-            {summary
-              ? `${summary.connected}/${summary.total} ${t('mcp.stats.connected')} · ${summary.totalTools} ${t('mcp.stats.tools')}`
-              : t('mcp.subtitle')}
-          </div>
+          <div className="dsm-row-title">{t('mcp.probe.rowTitle')}</div>
         </div>
         <div className="dsm-row-controls">
-          <Button
-            variant="outline"
-            size="sm"
+          <button
+            type="button"
+            className="dsm-action-pill"
             disabled={probingAll || loading || (catalog?.servers.length ?? 0) === 0}
-            icon={
-              probingAll ? (
-                <IconLoadingOutlineRegular size={14} className="dsm-spin" />
-              ) : (
-                <IconPlayOutlineRegular size={14} />
-              )
-            }
             onClick={() => void handleProbeAll()}
           >
-            {probingAll ? t('common.loading') : t('mcp.probe.testAll')}
-          </Button>
+            {probingAll ? (
+              <IconLoadingOutlineRegular size={15} className="dsm-spin" />
+            ) : (
+              <IconGaugeOutlineRegular size={15} />
+            )}
+            <span>{probingAll ? t('common.loading') : t('mcp.probe.testAll')}</span>
+          </button>
         </div>
       </div>
 
-      {/* Row 2: Search, filter selector pill, refresh, and Add/Import menu */}
+      {/* Row 2: Search, filter selector pill, and refresh */}
       <div className="dsm-toolbar">
         <div className="dsm-toolbar-left">
           <Input
@@ -785,47 +744,6 @@ export function McpSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
               }}
             />
           </Tooltip>
-
-          <Menu
-            open={addMenuOpen}
-            onClose={() => setAddMenuOpen(false)}
-            portal
-            align="end"
-            anchor={
-              <Button
-                variant="outline"
-                size="sm"
-                aria-haspopup="menu"
-                aria-expanded={addMenuOpen}
-                icon={<IconPlusOutlineRegular size={14} />}
-                onClick={() => setAddMenuOpen((v) => !v)}
-              >
-                {t('mcp.form.addOpen')}
-              </Button>
-            }
-          >
-            <MenuItemButton
-              icon={<IconPlusOutlineRegular size={14} />}
-              onSelect={() => {
-                setAddMenuOpen(false);
-                setForm(emptyForm());
-                setDraftProbe(null);
-                setShowAdvanced(false);
-                setFormOpen(true);
-              }}
-            >
-              {t('mcp.form.addOpen')}
-            </MenuItemButton>
-            <MenuItemButton
-              icon={<IconUploadOutlineRegular size={14} />}
-              onSelect={() => {
-                setAddMenuOpen(false);
-                setImportOpen(true);
-              }}
-            >
-              {t('mcp.import.open')}
-            </MenuItemButton>
-          </Menu>
         </div>
       </div>
 
@@ -882,7 +800,7 @@ export function McpSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
                 draftProbing ? (
                   <IconLoadingOutlineRegular size={14} className="dsm-spin" />
                 ) : (
-                  <IconPlayOutlineRegular size={14} />
+                  <IconGaugeOutlineRegular size={14} />
                 )
               }
               onClick={() => void handleProbeDraft()}
@@ -1131,39 +1049,6 @@ export function McpSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
           ) : null}
 
           {draftProbe ? <ProbeSummaryBlock probe={draftProbe} t={t} /> : null}
-        </div>
-      </Modal>
-
-      {/* Import JSON Modal */}
-      <Modal
-        open={importOpen}
-        onClose={() => setImportOpen(false)}
-        title={t('mcp.import.title')}
-        description={t('mcp.import.hint')}
-        closeLabel={t('common.cancel')}
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setImportOpen(false)}>
-              {t('common.cancel')}
-            </Button>
-            <Button
-              variant="primary"
-              disabled={!importJson.trim() || busyId === '__import__'}
-              onClick={() => void handleImportJson()}
-            >
-              {t('mcp.import.submit')}
-            </Button>
-          </>
-        }
-      >
-        <div className="dsm-form">
-          <textarea
-            className="dsm-textarea is-mono"
-            rows={8}
-            value={importJson}
-            placeholder={'{\n  "mcpServers": {\n    "github": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-github"] }\n  }\n}'}
-            onChange={(e) => setImportJson(e.target.value)}
-          />
         </div>
       </Modal>
 

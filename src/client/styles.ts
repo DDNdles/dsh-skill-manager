@@ -172,6 +172,48 @@ export const SKILL_MANAGER_CSS = `
   cursor: not-allowed;
 }
 
+/* Soft borderless action pill — matches DSH General Settings right-hand controls */
+.dsm-action-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border: none;
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-module-platform);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 22px;
+  color: var(--dsw-alias-label-primary);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.dsm-action-pill.is-compact {
+  height: 30px;
+  padding: 0 10px;
+  gap: 5px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+@media (hover: hover) {
+  .dsm-action-pill:hover:not(:disabled) {
+    background: var(--dsw-alias-interactive-bg-hover);
+    color: var(--dsw-alias-label-primary);
+  }
+}
+
+.dsm-action-pill:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 /* Quiet toolbar row for search + filter + primary action */
 .dsm-toolbar {
   display: flex;

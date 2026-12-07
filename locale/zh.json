@@ -169,7 +169,9 @@
       "plugin": "插件内置"
     },
     "probe": {
+      "rowTitle": "连通性检测",
       "test": "检测连通性",
+      "testShort": "检测",
       "testAll": "检测全部",
       "testDraft": "保存前测试连通性",
       "okSummary": "连通正常 · {ms} ms · 发现 {count} 个工具",

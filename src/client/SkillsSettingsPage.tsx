@@ -8,7 +8,6 @@ import {
   IconInfoOutlineRegular,
   IconLinkOutlineRegular,
   IconLoadingOutlineRegular,
-  IconPlusOutlineRegular,
   IconProjectAddOutlineRegular,
   IconRefreshOutlineRegular,
   IconSearchOutlineRegular,
@@ -18,7 +17,6 @@ import {
   Menu,
   MenuItemButton,
   Modal,
-  SegmentedControl,
   Switch,
   Tag,
   Toast,
@@ -258,16 +256,6 @@ export function SkillsSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
   const [newWsPath, setNewWsPath] = useState('');
   const [newWsTitle, setNewWsTitle] = useState('');
 
-  // Create skill modal
-  const [showCreate, setShowCreate] = useState(false);
-  const [createName, setCreateName] = useState('');
-  const [createDesc, setCreateDesc] = useState('');
-  const [createWhen, setCreateWhen] = useState('');
-  const [createBody, setCreateBody] = useState('');
-  const [createTarget, setCreateTarget] = useState<'user' | 'workspace'>('user');
-  const [createModelInvocable, setCreateModelInvocable] = useState(true);
-  const [createUserInvocable, setCreateUserInvocable] = useState(true);
-
   const pushToast = useCallback((text: string, tone: 'default' | 'success' = 'success') => {
     setToast({ seq: Date.now(), text, tone });
   }, []);
@@ -425,46 +413,6 @@ export function SkillsSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
     }
   }, [ctx, expandedKey, pushToast, selectedWorkspace, t, uninstallTarget]);
 
-  const handleCreateSkill = useCallback(async () => {
-    setBusyKey('__create__');
-    setError('');
-    try {
-      const res = await rpc<{ createdPath: string; catalog: SkillCatalogResponse }>(ctx, 'createSkill', {
-        name: createName.trim(),
-        description: createDesc.trim(),
-        whenToUse: createWhen.trim() || undefined,
-        content: createBody,
-        target: selectedWorkspace ? createTarget : 'user',
-        workspacePath: selectedWorkspace ?? undefined,
-        modelInvocable: createModelInvocable,
-        userInvocable: createUserInvocable,
-      });
-      setCatalog(res.catalog);
-      setShowCreate(false);
-      setCreateName('');
-      setCreateDesc('');
-      setCreateWhen('');
-      setCreateBody('');
-      pushToast(t('skills.create.done', { path: res.createdPath }));
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t('errors.save'));
-    } finally {
-      setBusyKey(null);
-    }
-  }, [
-    createBody,
-    createDesc,
-    createModelInvocable,
-    createName,
-    createTarget,
-    createUserInvocable,
-    createWhen,
-    ctx,
-    pushToast,
-    selectedWorkspace,
-    t,
-  ]);
-
   const handleToggleDetail = useCallback(
     async (skill: SkillListItem) => {
       if (expandedKey === skill.key) {
@@ -536,19 +484,10 @@ export function SkillsSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
 
   return (
     <div className="dsm" data-testid="dsh-skill-manager-skills">
-      {/* Row 1: Scope selector — mirrors General Settings Permission / Language row */}
+      {/* Row 1: Scope selector — mirrors General Settings Language row */}
       <div className="dsm-row">
         <div className="dsm-row-text">
           <div className="dsm-row-title">{t('skills.scope.label')}</div>
-          <div className="dsm-row-desc">
-            {activeWorkspace
-              ? `${activeWorkspace.path}${
-                  summary && summary.overrideCount > 0
-                    ? ` · ${t('skills.scope.overrideBadge', { count: summary.overrideCount })}`
-                    : ''
-                }`
-              : t('skills.scope.globalSub')}
-          </div>
         </div>
 
         <div className="dsm-row-controls">
@@ -593,10 +532,7 @@ export function SkillsSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
                 setSelectedWorkspace(null);
               }}
             >
-              <span className="dsm-menu-item-col">
-                <span>{t('skills.scope.global')}</span>
-                <span className="dsm-menu-item-sub">{t('skills.scope.globalSub')}</span>
-              </span>
+              {t('skills.scope.global')}
             </MenuItemButton>
 
             {(catalog?.workspaces ?? []).map((ws) => (
@@ -697,18 +633,6 @@ export function SkillsSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
               }}
             />
           </Tooltip>
-
-          <Button
-            variant="outline"
-            size="sm"
-            icon={<IconPlusOutlineRegular size={14} />}
-            onClick={() => {
-              setCreateTarget(selectedWorkspace ? 'workspace' : 'user');
-              setShowCreate(true);
-            }}
-          >
-            {t('skills.create.open')}
-          </Button>
         </div>
       </div>
 
@@ -801,100 +725,6 @@ export function SkillsSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
               value={newWsTitle}
               placeholder={t('skills.scope.titlePlaceholder')}
               onChange={(e) => setNewWsTitle(e.target.value)}
-            />
-          </div>
-        </div>
-      </Modal>
-
-      {/* Create Skill Modal */}
-      <Modal
-        open={showCreate}
-        onClose={() => setShowCreate(false)}
-        title={t('skills.create.title')}
-        closeLabel={t('common.cancel')}
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setShowCreate(false)}>
-              {t('common.cancel')}
-            </Button>
-            <Button
-              variant="primary"
-              disabled={!createName.trim() || !createDesc.trim() || busyKey === '__create__'}
-              onClick={() => void handleCreateSkill()}
-            >
-              {t('skills.create.submit')}
-            </Button>
-          </>
-        }
-      >
-        <div className="dsm-form">
-          {selectedWorkspace ? (
-            <div className="dsm-field">
-              <label className="dsm-label">{t('skills.create.target')}</label>
-              <SegmentedControl
-                label={t('skills.create.target')}
-                value={createTarget}
-                onChange={(v) => setCreateTarget(v)}
-                options={[
-                  { value: 'workspace', label: t('skills.create.targetWorkspace') },
-                  { value: 'user', label: t('skills.create.targetUser') },
-                ]}
-              />
-            </div>
-          ) : null}
-
-          <div className="dsm-field">
-            <label className="dsm-label">{t('skills.create.name')}</label>
-            <Input
-              value={createName}
-              placeholder="my-review-skill"
-              onChange={(e) => setCreateName(e.target.value)}
-            />
-          </div>
-
-          <div className="dsm-field">
-            <label className="dsm-label">{t('skills.create.description')}</label>
-            <Input
-              value={createDesc}
-              placeholder={t('skills.create.descriptionPlaceholder')}
-              onChange={(e) => setCreateDesc(e.target.value)}
-            />
-          </div>
-
-          <div className="dsm-field">
-            <label className="dsm-label">{t('skills.create.whenToUse')}</label>
-            <Input
-              value={createWhen}
-              placeholder={t('skills.create.whenToUsePlaceholder')}
-              onChange={(e) => setCreateWhen(e.target.value)}
-            />
-          </div>
-
-          <div className="dsm-field">
-            <label className="dsm-label">{t('skills.create.content')}</label>
-            <textarea
-              className="dsm-textarea"
-              value={createBody}
-              placeholder={t('skills.create.contentPlaceholder')}
-              onChange={(e) => setCreateBody(e.target.value)}
-            />
-          </div>
-
-          <div className="dsm-field-row">
-            <span className="dsm-label">{t('skills.create.modelInvocable')}</span>
-            <Switch
-              checked={createModelInvocable}
-              label={t('skills.create.modelInvocable')}
-              onChange={setCreateModelInvocable}
-            />
-          </div>
-
-          <div className="dsm-field-row">
-            <span className="dsm-label">{t('skills.create.userInvocable')}</span>
-            <Switch
-              checked={createUserInvocable}
-              label={t('skills.create.userInvocable')}
-              onChange={setCreateUserInvocable}
             />
           </div>
         </div>

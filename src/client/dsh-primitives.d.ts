@@ -26,12 +26,11 @@ declare module '@deepseek-ai/dsh-client-ui-primitives' {
   export const IconSearchOutlineRegular: IconComponent;
   export const IconTrashOutlineRegular: IconComponent;
   export const IconEditOutlineRegular: IconComponent;
-  export const IconUploadOutlineRegular: IconComponent;
   export const IconFolderOpenOutlineRegular: IconComponent;
   export const IconCheckCircleOutlineRegular: IconComponent;
   export const IconWarningOutlineRegular: IconComponent;
   export const IconLoadingOutlineRegular: IconComponent;
-  export const IconPlayOutlineRegular: IconComponent;
+  export const IconGaugeOutlineRegular: IconComponent;
   export const IconInfoOutlineRegular: IconComponent;
   export const IconEllipsisOutlineRegular: IconComponent;
   export const IconProjectAddOutlineRegular: IconComponent;

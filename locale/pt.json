@@ -169,7 +169,9 @@
       "plugin": "Plugin"
     },
     "probe": {
+      "rowTitle": "Conectividade",
       "test": "Testar",
+      "testShort": "Testar",
       "testAll": "Testar todos",
       "testDraft": "Testar conexão",
       "okSummary": "Acessível · {ms} ms · {count} ferramentas",
