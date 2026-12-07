@@ -72,6 +72,9 @@ beforeAll(async () => {
   });
   ctx.provide('commands', {
     register: (definition: any) => {
+      if (typeof definition?.handler !== 'function') {
+        throw new Error(`command "${definition?.name}" handler must be a function`);
+      }
       registeredCommands.push(definition);
       return () => undefined;
     },
@@ -162,9 +165,13 @@ describe('packed dsh-skill-manager in a minimal dsh context', () => {
     expect(Array.isArray(mcpRes.servers)).toBe(true);
   });
 
-  test('registers the /skill-manager slash command', () => {
+  test('registers the /skill-manager slash command with a valid handler', async () => {
     expect(registeredCommands).toHaveLength(1);
     expect(registeredCommands[0].name).toBe('skill-manager');
+    expect(typeof registeredCommands[0].handler).toBe('function');
+    const res = await registeredCommands[0].handler({ rawInput: 'skills' });
+    expect(res.kind).toBe('success');
+    expect(res.text).toContain('sample-skill');
   });
 });
 

@@ -19,14 +19,21 @@ export function registerSkillManagerCommand(
     name: 'skill-manager',
     description: 'Inspect skills, per-workspace skill overrides, and MCP server connectivity',
     input: {
-      optional: true,
       hint: '[status | skills | mcp | probe [name]]',
     },
-    async execute(input: { args?: string; session?: any; signal?: AbortSignal }) {
-      const raw = typeof input?.args === 'string' ? input.args.trim() : '';
+    handler: async (input: {
+      agent?: { cwd?: string; session?: { id?: string; cwd?: string; header?: { cwd?: string } } };
+      rawInput?: string;
+      signal?: AbortSignal;
+    }) => {
+      const raw = typeof input?.rawInput === 'string' ? input.rawInput.trim() : '';
       const [sub = 'status', ...rest] = raw ? raw.split(/\s+/) : ['status'];
       const target = rest.join(' ').trim();
-      const sessionCwd: string | undefined = input?.session?.header?.cwd ?? undefined;
+      const sessionCwd: string | undefined =
+        input?.agent?.session?.header?.cwd ??
+        input?.agent?.session?.cwd ??
+        input?.agent?.cwd ??
+        undefined;
 
       switch (sub.toLowerCase()) {
         case 'skills': {
