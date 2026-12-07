@@ -1,0 +1,246 @@
+{
+  "meta": {
+    "title": "スキル＆MCP マネージャー",
+    "description": "DeepSeek Harness の設定に「スキル」と「MCP サーバー」の 2 ページを追加。ワークスペース別のスキル ON/OFF、安全なアンインストール、MCP のリアルタイム疎通確認に対応",
+    "detail": "docs/DETAIL.md"
+  },
+  "command": {
+    "label": "スキル＆MCP マネージャー",
+    "description": "スキル・ワークスペース上書き・MCP 疎通状態を確認"
+  },
+  "settings": {
+    "skillsNav": "スキル",
+    "mcpNav": "MCP サーバー"
+  },
+  "common": {
+    "refresh": "更新",
+    "cancel": "キャンセル",
+    "save": "保存",
+    "edit": "編集",
+    "loading": "読み込み中…",
+    "enabled": "有効",
+    "disabled": "無効"
+  },
+  "skills": {
+    "title": "スキル管理",
+    "subtitle": "グローバルおよびワークスペースごとのスキルを一元管理し、個別の有効化・詳細確認・安全な削除を行います",
+    "openDir": "フォルダを開く",
+    "searchPlaceholder": "スキル名・説明・ソース・パスで検索…",
+    "loading": "スキルをスキャンしています…",
+    "empty": "条件に一致するスキルがありません。",
+    "inspect": "詳細を表示",
+    "scope": {
+      "label": "管理スコープ",
+      "global": "グローバル既定",
+      "globalSub": "個別上書きのないすべてのワークスペースに適用",
+      "workspacesHeading": "ワークスペース別管理",
+      "overrideBadge": "{count} 件上書き",
+      "localBadge": "{count} 件ローカル",
+      "missingDir": "ディレクトリなし",
+      "addWorkspace": "ワークスペース追加",
+      "pathLabel": "ワークスペースの絶対パス",
+      "pathPlaceholder": "例: /Users/me/repo または C:\\Projects\\my-app",
+      "titleLabel": "表示名（任意）",
+      "titlePlaceholder": "未入力時はフォルダ名を使用",
+      "addConfirm": "追加して切替",
+      "workspaceModeHint": "このワークスペース専用のスキル設定を管理中:",
+      "resetAll": "グローバル設定に戻す（{count} 件の上書きを解除）",
+      "resetDone": "このワークスペースの上書きをすべてクリアしました。"
+    },
+    "stats": {
+      "total": "合計スキル",
+      "enabled": "有効",
+      "disabled": "無効",
+      "overrides": "個別上書き",
+      "workspaces": "ワークスペース"
+    },
+    "create": {
+      "open": "新規スキル",
+      "title": "スキルを作成（SKILL.md）",
+      "name": "スキル名（kebab-case）",
+      "target": "保存先",
+      "targetUser": "グローバル ~/.dsh/skills",
+      "targetWorkspace": "ワークスペース .dsh/skills",
+      "description": "説明（モデル選択用）",
+      "descriptionPlaceholder": "このスキルの用途と機能を簡潔に記載",
+      "whenToUse": "利用タイミング（任意）",
+      "whenToUsePlaceholder": "例: リリースノート作成時に使用",
+      "content": "手順本文（Markdown）",
+      "contentPlaceholder": "# 手順\n\n1. 確認する…",
+      "modelInvocable": "モデルの自動呼び出しを許可",
+      "userInvocable": "ユーザーの /スキル名 呼び出しを許可",
+      "submit": "作成",
+      "done": "スキルを作成しました: {path}"
+    },
+    "filter": {
+      "all": "すべて",
+      "workspace": "ワークスペース",
+      "user": "ユーザー",
+      "builtin": "組み込み・プリセット",
+      "disabled": "無効"
+    },
+    "group": {
+      "workspace": "ワークスペーススキル",
+      "user": "ユーザーグローバルスキル",
+      "builtin": "組み込み・プリセットスキル"
+    },
+    "source": {
+      "project-dsh": "プロジェクト .dsh",
+      "project-agents": "プロジェクト .agents",
+      "user-dsh": "ユーザー .dsh",
+      "user-agents": "ユーザー .agents",
+      "custom": "プリセット",
+      "bundled": "組み込み",
+      "runtime": "ランタイム"
+    },
+    "badge": {
+      "symlink": "リンク",
+      "manualOnly": "手動 / のみ",
+      "shadowed": "{by} が優先"
+    },
+    "override": {
+      "enabled": "ワークスペース有効",
+      "disabled": "ワークスペース無効",
+      "resetOne": "グローバル既定に戻す",
+      "label": "ワークスペース方針",
+      "mode": {
+        "inherit": "グローバル継承",
+        "enabled": "強制有効",
+        "disabled": "強制無効"
+      }
+    },
+    "uninstall": {
+      "action": "スキルを削除",
+      "confirm": "削除を確定",
+      "confirmSymlink": "リンクを解除",
+      "readonlyHint": "組み込み・ランタイムスキルは削除できません。スイッチで無効化してください",
+      "done": "スキル「{name}」をアンインストールしました。",
+      "doneSymlink": "シンボリックリンク「{name}」を解除しました（リンク先本体は保持されます）。"
+    },
+    "detail": {
+      "provider": "プロバイダー",
+      "globalState": "グローバル既定",
+      "location": "配置パス",
+      "symlinkTarget": "リンク先",
+      "files": "ファイル一覧（{count}）",
+      "instructions": "SKILL.md 本文",
+      "emptyBody": "（本文なし）"
+    },
+    "diagnostics": {
+      "title": "{count} 件の不正なスキルファイルを検出"
+    }
+  },
+  "mcp": {
+    "title": "MCP サーバー管理",
+    "subtitle": "マネージドおよび Profile の MCP サーバーを管理し、追加・編集・JSON インポート・プロトコル疎通テストを実行します",
+    "searchPlaceholder": "サーバー名・エンドポイント・ツール名で検索…",
+    "loading": "MCP サーバーを読み込み中…",
+    "empty": "該当する MCP サーバーがありません。",
+    "inspect": "詳細を表示",
+    "toolCount": "{count} ツール",
+    "restart": "再接続",
+    "restarted": "MCP サーバー「{name}」の再接続を要求しました。",
+    "stats": {
+      "total": "サーバー総数",
+      "connected": "接続済み",
+      "tools": "有効ツール",
+      "attention": "要注意"
+    },
+    "filter": {
+      "all": "すべて",
+      "connected": "接続済み",
+      "attention": "異常",
+      "disabled": "無効",
+      "streamable-http": "HTTP",
+      "stdio": "Stdio"
+    },
+    "status": {
+      "connected": "接続済み",
+      "connecting": "接続中",
+      "reconnecting": "再接続中",
+      "waiting-credentials": "認証待ち",
+      "disabled": "無効",
+      "failed": "失敗",
+      "closed": "切断"
+    },
+    "origin": {
+      "managed": "マネージド",
+      "profile-client": "Profile",
+      "plugin": "プラグイン"
+    },
+    "probe": {
+      "test": "疎通確認",
+      "testAll": "一括疎通確認",
+      "testDraft": "接続テスト",
+      "okSummary": "疎通成功 · {ms} ms · {count} ツール検出",
+      "failSummary": "疎通失敗（{stage}）· {ms} ms",
+      "stage": {
+        "connect": "ハンドシェイク",
+        "list": "tools/list"
+      },
+      "showTools": "ツールを表示（{count}）",
+      "hideTools": "ツールを閉じる",
+      "cleanupWarn": "クリーンアップ警告: {error}",
+      "allDone": "一括疎通テスト完了: {ok}/{total} 台が到達可能。"
+    },
+    "failureHint": {
+      "timeout": "サーバーが起動済みで到達可能か確認するか、タイムアウトを増やしてください。",
+      "connectionRefused": "接続が拒否されました。エンドポイントのホストとポートを確認してください。",
+      "auth": "認証エラーです。Authorization ヘッダーや ${credential:...} を確認してください。",
+      "commandNotFound": "実行コマンドが見つかりません。PATH またはフルパスを確認してください。",
+      "notFound": "HTTP 404 が返されました。Streamable HTTP のパス（例: /mcp）を確認してください。",
+      "protocol": "有効な MCP JSON-RPC 2.0 応答ではありません。トランスポート種別を確認してください。",
+      "cleanup": "前回接続の終了が未確定です。継続する場合はホストを再起動してください。",
+      "unknown": "設定値とホストログを確認して再試行してください。"
+    },
+    "form": {
+      "addOpen": "サーバー追加",
+      "addTitle": "MCP サーバーを追加",
+      "editTitle": "MCP サーバーを編集: {name}",
+      "name": "サーバー名",
+      "transport": "トランスポート",
+      "url": "エンドポイント URL",
+      "headers": "HTTP ヘッダー",
+      "command": "起動コマンド",
+      "args": "引数",
+      "cwd": "作業ディレクトリ（任意）",
+      "cwdPlaceholder": "空欄で既定ディレクトリを使用",
+      "env": "環境変数",
+      "addRow": "行を追加",
+      "advanced": "高度なタイムアウト・再接続設定",
+      "startupTimeout": "起動タイムアウト（ms）",
+      "toolTimeout": "ツール実行タイムアウト（ms、任意）",
+      "reconnect": "切断時に自動再接続",
+      "enableNow": "保存後すぐに有効化",
+      "saved": "MCP サーバー「{name}」を保存しました。"
+    },
+    "import": {
+      "open": "JSON インポート",
+      "title": "MCP 設定を JSON からインポート",
+      "hint": "Claude Desktop / Cursor / ZCode の mcpServers JSON に対応",
+      "submit": "解析してインポート",
+      "done": "{count} 件の MCP サーバーをインポートしました。"
+    },
+    "uninstall": {
+      "action": "サーバーを削除",
+      "confirm": "削除を確定",
+      "readonlyHint": "プラグイン提供または継承されたサーバーは削除できません",
+      "done": "MCP サーバー「{name}」を削除しました。"
+    },
+    "detail": {
+      "namespace": "ツール接頭辞",
+      "timeouts": "タイムアウト",
+      "entryId": "Profile Entry ID",
+      "liveTools": "登録済みライブツール（{count}）",
+      "noLiveTools": "ライブツールはまだありません（「疎通確認」で直接確認できます）"
+    }
+  },
+  "errors": {
+    "loadSkills": "スキル一覧の読み込みに失敗しました。",
+    "loadMcp": "MCP サーバー一覧の読み込みに失敗しました。",
+    "save": "変更の保存に失敗しました。",
+    "uninstall": "削除に失敗しました。",
+    "probe": "疎通テストに失敗しました。",
+    "openDir": "フォルダを開けませんでした。"
+  }
+}

@@ -1,0 +1,246 @@
+{
+  "meta": {
+    "title": "Skills & MCP Manager",
+    "description": "Adds dedicated Skills and MCP Servers pages in DeepSeek Harness Settings with global and per-workspace skill toggles, safe uninstall, and live MCP connectivity probing",
+    "detail": "docs/DETAIL.md"
+  },
+  "command": {
+    "label": "Skills & MCP Manager",
+    "description": "Inspect skills, per-workspace overrides, and MCP connectivity"
+  },
+  "settings": {
+    "skillsNav": "Skills",
+    "mcpNav": "MCP Servers"
+  },
+  "common": {
+    "refresh": "Refresh",
+    "cancel": "Cancel",
+    "save": "Save",
+    "edit": "Edit",
+    "loading": "Loading…",
+    "enabled": "Enabled",
+    "disabled": "Disabled"
+  },
+  "skills": {
+    "title": "Skills Manager",
+    "subtitle": "Manage global and per-workspace skills, toggle availability independently per project, inspect instructions, and uninstall safely",
+    "openDir": "Open Folder",
+    "searchPlaceholder": "Filter by skill name, description, source, or path…",
+    "loading": "Scanning skill roots…",
+    "empty": "No skills match the current filter.",
+    "inspect": "Inspect details",
+    "scope": {
+      "label": "Scope",
+      "global": "Global Defaults",
+      "globalSub": "Applies to every workspace without explicit overrides",
+      "workspacesHeading": "Per-Workspace Control",
+      "overrideBadge": "{count} overrides",
+      "localBadge": "{count} local",
+      "missingDir": "Missing dir",
+      "addWorkspace": "Add Workspace",
+      "pathLabel": "Workspace Absolute Path",
+      "pathPlaceholder": "e.g. C:\\Projects\\my-app or /Users/me/repo",
+      "titleLabel": "Display Name (optional)",
+      "titlePlaceholder": "Defaults to folder name",
+      "addConfirm": "Add & Switch",
+      "workspaceModeHint": "Managing independent skill overrides for workspace:",
+      "resetAll": "Reset to Global ({count} overrides)",
+      "resetDone": "Cleared all overrides for this workspace; skills now inherit global defaults."
+    },
+    "stats": {
+      "total": "Total Skills",
+      "enabled": "Active",
+      "disabled": "Disabled",
+      "overrides": "Overrides",
+      "workspaces": "Workspaces"
+    },
+    "create": {
+      "open": "New Skill",
+      "title": "Create Skill (SKILL.md)",
+      "name": "Skill Name (kebab-case)",
+      "target": "Location",
+      "targetUser": "Global ~/.dsh/skills",
+      "targetWorkspace": "Workspace .dsh/skills",
+      "description": "Description (for model routing)",
+      "descriptionPlaceholder": "Briefly describe when and how to use this skill",
+      "whenToUse": "When to Use (optional)",
+      "whenToUsePlaceholder": "e.g. Use when auditing release notes or changelogs",
+      "content": "Instructions (Markdown)",
+      "contentPlaceholder": "# Steps\n\n1. Inspect…",
+      "modelInvocable": "Allow automatic model invocation",
+      "userInvocable": "Allow manual /skill invocation",
+      "submit": "Create Skill",
+      "done": "Created skill at {path}"
+    },
+    "filter": {
+      "all": "All",
+      "workspace": "Workspace",
+      "user": "User Global",
+      "builtin": "Built-in & Preset",
+      "disabled": "Disabled"
+    },
+    "group": {
+      "workspace": "Workspace Skills",
+      "user": "User Global Skills",
+      "builtin": "Built-in & Preset Skills"
+    },
+    "source": {
+      "project-dsh": "Project .dsh",
+      "project-agents": "Project .agents",
+      "user-dsh": "User .dsh",
+      "user-agents": "User .agents",
+      "custom": "Preset",
+      "bundled": "Bundled",
+      "runtime": "Runtime"
+    },
+    "badge": {
+      "symlink": "Symlink",
+      "manualOnly": "Manual / only",
+      "shadowed": "Shadowed by {by}"
+    },
+    "override": {
+      "enabled": "Workspace ON",
+      "disabled": "Workspace OFF",
+      "resetOne": "Reset to global default",
+      "label": "Workspace Policy",
+      "mode": {
+        "inherit": "Inherit Global",
+        "enabled": "Force Enable",
+        "disabled": "Force Disable"
+      }
+    },
+    "uninstall": {
+      "action": "Uninstall skill",
+      "confirm": "Confirm Delete",
+      "confirmSymlink": "Remove Link",
+      "readonlyHint": "Built-in or runtime skills cannot be uninstalled; use the toggle switch to disable them",
+      "done": "Uninstalled skill \"{name}\".",
+      "doneSymlink": "Removed symlink \"{name}\" (target folder left intact)."
+    },
+    "detail": {
+      "provider": "Provider",
+      "globalState": "Global Default",
+      "location": "Install Path",
+      "symlinkTarget": "Link Target",
+      "files": "Bundle Files ({count})",
+      "instructions": "SKILL.md Instructions",
+      "emptyBody": "(empty instructions)"
+    },
+    "diagnostics": {
+      "title": "{count} Invalid Skill Files Detected"
+    }
+  },
+  "mcp": {
+    "title": "MCP Servers",
+    "subtitle": "Manage DSH managed and profile MCP servers, import JSON configs, toggle or uninstall servers, and run real protocol connectivity probes",
+    "searchPlaceholder": "Filter by server name, endpoint, or tool name…",
+    "loading": "Loading MCP servers…",
+    "empty": "No MCP servers configured or matching the current filter.",
+    "inspect": "Inspect details",
+    "toolCount": "{count} tools",
+    "restart": "Reconnect",
+    "restarted": "Requested reconnect for MCP server \"{name}\".",
+    "stats": {
+      "total": "Total Servers",
+      "connected": "Connected",
+      "tools": "Live Tools",
+      "attention": "Attention"
+    },
+    "filter": {
+      "all": "All",
+      "connected": "Connected",
+      "attention": "Attention",
+      "disabled": "Disabled",
+      "streamable-http": "HTTP",
+      "stdio": "Stdio"
+    },
+    "status": {
+      "connected": "Connected",
+      "connecting": "Connecting",
+      "reconnecting": "Reconnecting",
+      "waiting-credentials": "Needs Auth",
+      "disabled": "Disabled",
+      "failed": "Failed",
+      "closed": "Closed"
+    },
+    "origin": {
+      "managed": "Managed",
+      "profile-client": "Profile",
+      "plugin": "Plugin"
+    },
+    "probe": {
+      "test": "Test",
+      "testAll": "Test All",
+      "testDraft": "Test Connection",
+      "okSummary": "Reachable · {ms} ms · {count} tools discovered",
+      "failSummary": "Probe failed ({stage}) · {ms} ms",
+      "stage": {
+        "connect": "handshake",
+        "list": "tools/list"
+      },
+      "showTools": "Show tools ({count})",
+      "hideTools": "Hide tools",
+      "cleanupWarn": "Note: probe cleanup reported a warning ({error})",
+      "allDone": "Connectivity check finished: {ok}/{total} servers reachable."
+    },
+    "failureHint": {
+      "timeout": "Verify the target server is running and reachable, or increase startup timeout.",
+      "connectionRefused": "Connection refused or host unreachable. Confirm the MCP server port is listening.",
+      "auth": "Authentication rejected or credentials missing. Check Authorization headers or ${credential:...} tokens.",
+      "commandNotFound": "Executable not found. Ensure the command is on PATH or provide an absolute path.",
+      "notFound": "Server returned HTTP 404. Verify the Streamable HTTP endpoint path (typically ending in /mcp).",
+      "protocol": "Response is not valid MCP JSON-RPC 2.0. Double-check the selected transport type.",
+      "cleanup": "Previous connection closure was not confirmed; restart the DeepSeek Harness host if this persists.",
+      "unknown": "Inspect server parameters and host logs, then retry probing."
+    },
+    "form": {
+      "addOpen": "Add Server",
+      "addTitle": "Add MCP Server",
+      "editTitle": "Edit MCP Server: {name}",
+      "name": "Server Name (tool namespace)",
+      "transport": "Transport",
+      "url": "Endpoint URL",
+      "headers": "Headers",
+      "command": "Command",
+      "args": "Arguments",
+      "cwd": "Working Directory (optional)",
+      "cwdPlaceholder": "Leave empty for default working directory",
+      "env": "Environment Variables",
+      "addRow": "Add Row",
+      "advanced": "Advanced Timeouts & Reconnect",
+      "startupTimeout": "Startup Timeout (ms)",
+      "toolTimeout": "Tool Call Timeout (ms, optional)",
+      "reconnect": "Auto-reconnect on disconnect",
+      "enableNow": "Enable immediately after saving",
+      "saved": "Saved MCP server \"{name}\"."
+    },
+    "import": {
+      "open": "Import JSON",
+      "title": "Import MCP Config (JSON)",
+      "hint": "Compatible with Claude Desktop / Cursor / ZCode mcpServers JSON format",
+      "submit": "Parse & Import",
+      "done": "Imported {count} MCP server(s)."
+    },
+    "uninstall": {
+      "action": "Uninstall server",
+      "confirm": "Confirm Uninstall",
+      "readonlyHint": "Plugin-registered or inherited MCP servers cannot be uninstalled here",
+      "done": "Uninstalled MCP server \"{name}\"."
+    },
+    "detail": {
+      "namespace": "Tool Prefix",
+      "timeouts": "Timeouts",
+      "entryId": "Profile Entry ID",
+      "liveTools": "Live Registered Tools ({count})",
+      "noLiveTools": "No live tools registered yet (click Test to probe directly)"
+    }
+  },
+  "errors": {
+    "loadSkills": "Failed to load skill catalog.",
+    "loadMcp": "Failed to load MCP servers.",
+    "save": "Failed to save changes.",
+    "uninstall": "Failed to uninstall item.",
+    "probe": "Connectivity probe failed.",
+    "openDir": "Failed to open directory."
+  }
+}

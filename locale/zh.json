@@ -1,0 +1,246 @@
+{
+  "meta": {
+    "title": "技能与 MCP 管理",
+    "description": "在 DeepSeek Harness 设置页提供独立的「技能」与「MCP 服务器」双管理页：支持全局与分工作区独立开启/关闭技能、安全卸载、新建技能，以及 MCP 实时状态监控、增删改查与一键连通性探测",
+    "detail": "docs/DETAIL.zh.md"
+  },
+  "command": {
+    "label": "技能与 MCP 管理",
+    "description": "查看技能、工作区覆盖与 MCP 服务器状态，或一键测试 MCP 连通性"
+  },
+  "settings": {
+    "skillsNav": "技能",
+    "mcpNav": "MCP 服务器"
+  },
+  "common": {
+    "refresh": "刷新",
+    "cancel": "取消",
+    "save": "保存",
+    "edit": "编辑",
+    "loading": "加载中…",
+    "enabled": "已开启",
+    "disabled": "已关闭"
+  },
+  "skills": {
+    "title": "技能管理",
+    "subtitle": "统一管理全局与各工作区技能，支持分工作区独立开启/关闭、查看指令全文与安全卸载",
+    "openDir": "打开目录",
+    "searchPlaceholder": "按技能名、描述、来源或路径搜索…",
+    "loading": "正在扫描技能目录…",
+    "empty": "当前筛选条件下没有匹配的技能。",
+    "inspect": "查看详情",
+    "scope": {
+      "label": "管理范围",
+      "global": "全局默认",
+      "globalSub": "作用于所有未单独配置覆盖的工作区",
+      "workspacesHeading": "工作区独立管理",
+      "overrideBadge": "{count} 项覆盖",
+      "localBadge": "{count} 个项目技能",
+      "missingDir": "目录缺失",
+      "addWorkspace": "添加工作区",
+      "pathLabel": "工作区绝对路径",
+      "pathPlaceholder": "例如：C:\\Projects\\my-app 或 /Users/me/repo",
+      "titleLabel": "显示名称（可选）",
+      "titlePlaceholder": "留空默认取目录名",
+      "addConfirm": "添加并切换",
+      "workspaceModeHint": "当前正在为此工作区单独管理技能开关：",
+      "resetAll": "恢复跟随全局（清除 {count} 项覆盖）",
+      "resetDone": "已清空该工作区的单独覆盖，全部技能恢复跟随全局设置。"
+    },
+    "stats": {
+      "total": "已发现技能",
+      "enabled": "当前启用",
+      "disabled": "已关闭",
+      "overrides": "工作区覆盖",
+      "workspaces": "已识别工作区"
+    },
+    "create": {
+      "open": "新建技能",
+      "title": "新建技能（SKILL.md）",
+      "name": "技能名称（kebab-case）",
+      "target": "存放位置",
+      "targetUser": "全局 ~/.dsh/skills",
+      "targetWorkspace": "当前工作区 .dsh/skills",
+      "description": "简介（用于模型路由匹配）",
+      "descriptionPlaceholder": "简要描述该技能适用的场景与能力",
+      "whenToUse": "使用时机提示（可选）",
+      "whenToUsePlaceholder": "例如：当用户要求生成发布说明或审计变更时使用",
+      "content": "技能指令正文（Markdown）",
+      "contentPlaceholder": "# 技能步骤\n\n1. 先检查……",
+      "modelInvocable": "允许模型自动调用",
+      "userInvocable": "允许用户通过 /技能名 手动调用",
+      "submit": "创建技能",
+      "done": "已创建技能：{path}"
+    },
+    "filter": {
+      "all": "全部",
+      "workspace": "当前工作区",
+      "user": "用户全局",
+      "builtin": "内置与预设",
+      "disabled": "已关闭"
+    },
+    "group": {
+      "workspace": "工作区项目技能",
+      "user": "用户全局技能",
+      "builtin": "内置与预设技能"
+    },
+    "source": {
+      "project-dsh": "项目 .dsh",
+      "project-agents": "项目 .agents",
+      "user-dsh": "用户 .dsh",
+      "user-agents": "用户 .agents",
+      "custom": "预设扩展",
+      "bundled": "官方内置",
+      "runtime": "运行时"
+    },
+    "badge": {
+      "symlink": "软链接",
+      "manualOnly": "仅手动 /",
+      "shadowed": "被 {by} 覆盖"
+    },
+    "override": {
+      "enabled": "工作区启用",
+      "disabled": "工作区关闭",
+      "resetOne": "恢复跟随全局",
+      "label": "本工作区策略",
+      "mode": {
+        "inherit": "跟随全局",
+        "enabled": "强制开启",
+        "disabled": "强制关闭"
+      }
+    },
+    "uninstall": {
+      "action": "卸载技能",
+      "confirm": "确认删除",
+      "confirmSymlink": "移除软链接",
+      "readonlyHint": "官方内置或运行时技能不可卸载，请使用右侧开关关闭",
+      "done": "已卸载技能「{name}」。",
+      "doneSymlink": "已移除软链接「{name}」（原始目标目录未受影响）。"
+    },
+    "detail": {
+      "provider": "提供方",
+      "globalState": "全局默认状态",
+      "location": "安装路径",
+      "symlinkTarget": "链接目标",
+      "files": "技能包文件（{count}）",
+      "instructions": "SKILL.md 指令内容",
+      "emptyBody": "（无正文内容）"
+    },
+    "diagnostics": {
+      "title": "发现 {count} 个异常技能文件"
+    }
+  },
+  "mcp": {
+    "title": "MCP 服务器管理",
+    "subtitle": "集中管理托管与 Profile MCP 服务器，支持增删改、JSON 导入、启停控制与真实协议连通性检测",
+    "searchPlaceholder": "按服务器名、端点或已注册工具名搜索…",
+    "loading": "正在加载 MCP 服务器列表…",
+    "empty": "尚未配置 MCP 服务器，或当前筛选无匹配项。",
+    "inspect": "查看详情",
+    "toolCount": "{count} 个工具",
+    "restart": "重新连接",
+    "restarted": "已请求重连 MCP 服务器「{name}」。",
+    "stats": {
+      "total": "服务器总数",
+      "connected": "已连接",
+      "tools": "可用工具",
+      "attention": "需关注"
+    },
+    "filter": {
+      "all": "全部",
+      "connected": "已连接",
+      "attention": "异常",
+      "disabled": "已关闭",
+      "streamable-http": "HTTP",
+      "stdio": "Stdio"
+    },
+    "status": {
+      "connected": "已连接",
+      "connecting": "连接中",
+      "reconnecting": "重连中",
+      "waiting-credentials": "缺少凭据",
+      "disabled": "已关闭",
+      "failed": "连接失败",
+      "closed": "已断开"
+    },
+    "origin": {
+      "managed": "托管",
+      "profile-client": "Profile",
+      "plugin": "插件内置"
+    },
+    "probe": {
+      "test": "检测连通性",
+      "testAll": "检测全部",
+      "testDraft": "保存前测试连通性",
+      "okSummary": "连通正常 · {ms} ms · 发现 {count} 个工具",
+      "failSummary": "检测失败（{stage}）· {ms} ms",
+      "stage": {
+        "connect": "连接握手阶段",
+        "list": "拉取工具列表阶段"
+      },
+      "showTools": "展开工具（{count}）",
+      "hideTools": "收起工具",
+      "cleanupWarn": "提示：探测连接清理存在告警（{error}）",
+      "allDone": "批量连通性检测完成：{ok}/{total} 个服务器可达。"
+    },
+    "failureHint": {
+      "timeout": "建议检查目标服务是否已启动、网络或代理是否可达，或适当增大启动超时时间。",
+      "connectionRefused": "目标地址拒绝连接或主机不可达，请确认本地/远程 MCP 服务端口正在监听。",
+      "auth": "认证被拒绝或缺少凭据，请检查 Authorization 请求头或 ${credential:...} 密钥配置。",
+      "commandNotFound": "未找到可执行命令，请确认命令已在 PATH 中或填写完整可执行文件路径。",
+      "notFound": "服务端返回 404，请检查 Streamable HTTP 端点路径（通常以 /mcp 结尾）。",
+      "protocol": "服务端响应不符合 MCP JSON-RPC 2.0 协议，请确认传输类型（HTTP / Stdio）无误。",
+      "cleanup": "上一次连接关闭未完全确认，如持续异常请重启 DeepSeek Harness 宿主进程。",
+      "unknown": "请检查服务器配置参数与日志输出后重试探测。"
+    },
+    "form": {
+      "addOpen": "添加服务器",
+      "addTitle": "添加 MCP 服务器",
+      "editTitle": "编辑 MCP 服务器：{name}",
+      "name": "服务器名称（工具命名空间）",
+      "transport": "传输方式",
+      "url": "Endpoint URL",
+      "headers": "请求头（Headers）",
+      "command": "启动命令（Command）",
+      "args": "启动参数（Args）",
+      "cwd": "工作目录（可选）",
+      "cwdPlaceholder": "留空使用默认工作目录",
+      "env": "环境变量（Env）",
+      "addRow": "添加一行",
+      "advanced": "高级超时与重连设置",
+      "startupTimeout": "启动超时（ms）",
+      "toolTimeout": "单次工具调用超时（ms，可选）",
+      "reconnect": "断线自动重连",
+      "enableNow": "保存后立即启用",
+      "saved": "已保存 MCP 服务器「{name}」。"
+    },
+    "import": {
+      "open": "导入 JSON",
+      "title": "导入 MCP 配置（JSON）",
+      "hint": "兼容 Claude Desktop / Cursor / ZCode 的 mcpServers JSON 格式",
+      "submit": "解析并导入",
+      "done": "已成功导入 {count} 个 MCP 服务器。"
+    },
+    "uninstall": {
+      "action": "卸载服务器",
+      "confirm": "确认卸载",
+      "readonlyHint": "插件内置或继承的 MCP 服务器不可直接卸载",
+      "done": "已卸载 MCP 服务器「{name}」。"
+    },
+    "detail": {
+      "namespace": "工具前缀",
+      "timeouts": "超时配置",
+      "entryId": "Profile Entry ID",
+      "liveTools": "当前已注册工具（{count}）",
+      "noLiveTools": "暂无已注册的在线工具（可点击「检测连通性」即时探测）"
+    }
+  },
+  "errors": {
+    "loadSkills": "无法加载技能目录。",
+    "loadMcp": "无法加载 MCP 服务器列表。",
+    "save": "保存更改失败。",
+    "uninstall": "卸载操作失败。",
+    "probe": "连通性检测失败。",
+    "openDir": "无法打开目录。"
+  }
+}

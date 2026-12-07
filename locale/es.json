@@ -1,0 +1,246 @@
+{
+  "meta": {
+    "title": "Gestor de Skills y MCP",
+    "description": "Añade dos páginas en Configuración de DeepSeek Harness (Skills y Servidores MCP) con control por espacio de trabajo, desinstalación segura y prueba de conectividad MCP en vivo",
+    "detail": "docs/DETAIL.md"
+  },
+  "command": {
+    "label": "Gestor de Skills y MCP",
+    "description": "Inspeccionar skills, ajustes por espacio de trabajo y conectividad MCP"
+  },
+  "settings": {
+    "skillsNav": "Skills",
+    "mcpNav": "Servidores MCP"
+  },
+  "common": {
+    "refresh": "Actualizar",
+    "cancel": "Cancelar",
+    "save": "Guardar",
+    "edit": "Editar",
+    "loading": "Cargando…",
+    "enabled": "Activado",
+    "disabled": "Desactivado"
+  },
+  "skills": {
+    "title": "Gestión de Skills",
+    "subtitle": "Administra skills globales y por espacio de trabajo, activa o desactiva por proyecto, consulta instrucciones y desinstala con seguridad",
+    "openDir": "Abrir carpeta",
+    "searchPlaceholder": "Filtrar por nombre, descripción, origen o ruta…",
+    "loading": "Escaneando carpetas de skills…",
+    "empty": "Ningún skill coincide con el filtro actual.",
+    "inspect": "Ver detalles",
+    "scope": {
+      "label": "Ámbito",
+      "global": "Predeterminado global",
+      "globalSub": "Se aplica a todos los espacios sin anulaciones específicas",
+      "workspacesHeading": "Control por espacio de trabajo",
+      "overrideBadge": "{count} anulaciones",
+      "localBadge": "{count} locales",
+      "missingDir": "Carpeta ausente",
+      "addWorkspace": "Añadir espacio",
+      "pathLabel": "Ruta absoluta del espacio de trabajo",
+      "pathPlaceholder": "ej. /Users/me/repo o C:\\Projects\\my-app",
+      "titleLabel": "Nombre visible (opcional)",
+      "titlePlaceholder": "Por defecto el nombre de la carpeta",
+      "addConfirm": "Añadir y cambiar",
+      "workspaceModeHint": "Gestionando anulaciones independientes para el espacio:",
+      "resetAll": "Restablecer a global ({count})",
+      "resetDone": "Se borraron todas las anulaciones de este espacio de trabajo."
+    },
+    "stats": {
+      "total": "Total de skills",
+      "enabled": "Activos",
+      "disabled": "Desactivados",
+      "overrides": "Anulaciones",
+      "workspaces": "Espacios"
+    },
+    "create": {
+      "open": "Nuevo skill",
+      "title": "Crear skill (SKILL.md)",
+      "name": "Nombre (kebab-case)",
+      "target": "Ubicación",
+      "targetUser": "Global ~/.dsh/skills",
+      "targetWorkspace": "Espacio .dsh/skills",
+      "description": "Descripción",
+      "descriptionPlaceholder": "Describe brevemente cuándo usar este skill",
+      "whenToUse": "Cuándo usar (opcional)",
+      "whenToUsePlaceholder": "ej. Usar para auditar notas de lanzamiento",
+      "content": "Instrucciones (Markdown)",
+      "contentPlaceholder": "# Pasos\n\n1. Revisar…",
+      "modelInvocable": "Permitir invocación automática del modelo",
+      "userInvocable": "Permitir invocación manual /skill",
+      "submit": "Crear skill",
+      "done": "Skill creado en {path}"
+    },
+    "filter": {
+      "all": "Todos",
+      "workspace": "Espacio",
+      "user": "Usuario",
+      "builtin": "Integrados y Preset",
+      "disabled": "Desactivados"
+    },
+    "group": {
+      "workspace": "Skills del espacio de trabajo",
+      "user": "Skills globales de usuario",
+      "builtin": "Skills integrados y de preset"
+    },
+    "source": {
+      "project-dsh": "Proyecto .dsh",
+      "project-agents": "Proyecto .agents",
+      "user-dsh": "Usuario .dsh",
+      "user-agents": "Usuario .agents",
+      "custom": "Preset",
+      "bundled": "Integrado",
+      "runtime": "Ejecución"
+    },
+    "badge": {
+      "symlink": "Enlace",
+      "manualOnly": "Solo manual /",
+      "shadowed": "Oculto por {by}"
+    },
+    "override": {
+      "enabled": "Espacio ON",
+      "disabled": "Espacio OFF",
+      "resetOne": "Restablecer a global",
+      "label": "Política del espacio",
+      "mode": {
+        "inherit": "Heredar global",
+        "enabled": "Forzar ON",
+        "disabled": "Forzar OFF"
+      }
+    },
+    "uninstall": {
+      "action": "Desinstalar skill",
+      "confirm": "Confirmar borrado",
+      "confirmSymlink": "Quitar enlace",
+      "readonlyHint": "Los skills integrados no se pueden borrar; usa el interruptor para desactivarlos",
+      "done": "Skill «{name}» desinstalado.",
+      "doneSymlink": "Enlace «{name}» eliminado (la carpeta destino permanece intacta)."
+    },
+    "detail": {
+      "provider": "Proveedor",
+      "globalState": "Estado global",
+      "location": "Ruta",
+      "symlinkTarget": "Destino del enlace",
+      "files": "Archivos ({count})",
+      "instructions": "Instrucciones SKILL.md",
+      "emptyBody": "(sin contenido)"
+    },
+    "diagnostics": {
+      "title": "{count} archivos de skill no válidos"
+    }
+  },
+  "mcp": {
+    "title": "Servidores MCP",
+    "subtitle": "Gestiona servidores MCP administrados y de perfil, importa JSON, activa/desinstala y comprueba conectividad real",
+    "searchPlaceholder": "Filtrar por nombre, endpoint o herramienta…",
+    "loading": "Cargando servidores MCP…",
+    "empty": "No hay servidores MCP que coincidan con el filtro.",
+    "inspect": "Ver detalles",
+    "toolCount": "{count} herramientas",
+    "restart": "Reconectar",
+    "restarted": "Reconexión solicitada para «{name}».",
+    "stats": {
+      "total": "Total",
+      "connected": "Conectados",
+      "tools": "Herramientas",
+      "attention": "Alertas"
+    },
+    "filter": {
+      "all": "Todos",
+      "connected": "Conectados",
+      "attention": "Con alerta",
+      "disabled": "Desactivados",
+      "streamable-http": "HTTP",
+      "stdio": "Stdio"
+    },
+    "status": {
+      "connected": "Conectado",
+      "connecting": "Conectando",
+      "reconnecting": "Reconectando",
+      "waiting-credentials": "Requiere auth",
+      "disabled": "Desactivado",
+      "failed": "Error",
+      "closed": "Desconectado"
+    },
+    "origin": {
+      "managed": "Gestionado",
+      "profile-client": "Perfil",
+      "plugin": "Plugin"
+    },
+    "probe": {
+      "test": "Probar",
+      "testAll": "Probar todos",
+      "testDraft": "Probar conexión",
+      "okSummary": "Accesible · {ms} ms · {count} herramientas",
+      "failSummary": "Error ({stage}) · {ms} ms",
+      "stage": {
+        "connect": "handshake",
+        "list": "tools/list"
+      },
+      "showTools": "Ver herramientas ({count})",
+      "hideTools": "Ocultar herramientas",
+      "cleanupWarn": "Aviso de limpieza: {error}",
+      "allDone": "Prueba finalizada: {ok}/{total} servidores accesibles."
+    },
+    "failureHint": {
+      "timeout": "Comprueba que el servidor esté activo y accesible o aumenta el tiempo de espera.",
+      "connectionRefused": "Conexión rechazada. Verifica el host y el puerto del servicio MCP.",
+      "auth": "Autenticación rechazada. Revisa cabeceras Authorization o ${credential:...}.",
+      "commandNotFound": "Comando no encontrado. Verifica PATH o usa una ruta absoluta.",
+      "notFound": "HTTP 404. Comprueba la ruta Streamable HTTP (normalmente termina en /mcp).",
+      "protocol": "La respuesta no es MCP JSON-RPC 2.0 válido. Verifica el transporte.",
+      "cleanup": "No se confirmó el cierre previo; reinicia el host si persiste.",
+      "unknown": "Revisa los parámetros y registros del host y vuelve a intentar."
+    },
+    "form": {
+      "addOpen": "Añadir servidor",
+      "addTitle": "Añadir servidor MCP",
+      "editTitle": "Editar servidor MCP: {name}",
+      "name": "Nombre del servidor",
+      "transport": "Transporte",
+      "url": "URL del endpoint",
+      "headers": "Cabeceras",
+      "command": "Comando",
+      "args": "Argumentos",
+      "cwd": "Directorio de trabajo (opcional)",
+      "cwdPlaceholder": "Vacío para usar el directorio por defecto",
+      "env": "Variables de entorno",
+      "addRow": "Añadir fila",
+      "advanced": "Tiempos de espera y reconexión",
+      "startupTimeout": "Tiempo de inicio (ms)",
+      "toolTimeout": "Tiempo por llamada (ms, opcional)",
+      "reconnect": "Reconexión automática",
+      "enableNow": "Activar al guardar",
+      "saved": "Servidor MCP «{name}» guardado."
+    },
+    "import": {
+      "open": "Importar JSON",
+      "title": "Importar configuración MCP (JSON)",
+      "hint": "Compatible con mcpServers JSON de Claude Desktop / Cursor / ZCode",
+      "submit": "Importar",
+      "done": "Se importaron {count} servidor(es) MCP."
+    },
+    "uninstall": {
+      "action": "Desinstalar servidor",
+      "confirm": "Confirmar",
+      "readonlyHint": "Los servidores de plugins o heredados no se pueden desinstalar aquí",
+      "done": "Servidor MCP «{name}» desinstalado."
+    },
+    "detail": {
+      "namespace": "Prefijo de herramienta",
+      "timeouts": "Tiempos de espera",
+      "entryId": "ID de entrada",
+      "liveTools": "Herramientas activas ({count})",
+      "noLiveTools": "Sin herramientas registradas aún (pulsa Probar)"
+    }
+  },
+  "errors": {
+    "loadSkills": "No se pudo cargar el catálogo de skills.",
+    "loadMcp": "No se pudieron cargar los servidores MCP.",
+    "save": "Error al guardar cambios.",
+    "uninstall": "Error al desinstalar.",
+    "probe": "Error en la prueba de conectividad.",
+    "openDir": "No se pudo abrir la carpeta."
+  }
+}

@@ -1,0 +1,246 @@
+{
+  "meta": {
+    "title": "Менеджер Skills и MCP",
+    "description": "Добавляет две страницы в настройки DeepSeek Harness («Навыки» и «MCP-серверы») с раздельным управлением по рабочим областям, безопасным удалением и проверкой доступности MCP",
+    "detail": "docs/DETAIL.md"
+  },
+  "command": {
+    "label": "Менеджер Skills и MCP",
+    "description": "Просмотр навыков, правил рабочих областей и проверка MCP-серверов"
+  },
+  "settings": {
+    "skillsNav": "Навыки",
+    "mcpNav": "MCP-серверы"
+  },
+  "common": {
+    "refresh": "Обновить",
+    "cancel": "Отмена",
+    "save": "Сохранить",
+    "edit": "Изменить",
+    "loading": "Загрузка…",
+    "enabled": "Включено",
+    "disabled": "Выключено"
+  },
+  "skills": {
+    "title": "Управление навыками",
+    "subtitle": "Глобальное и раздельное по рабочим областям включение/выключение навыков, просмотр инструкций и безопасное удаление",
+    "openDir": "Открыть папку",
+    "searchPlaceholder": "Поиск по имени, описанию, источнику или пути…",
+    "loading": "Сканирование каталогов навыков…",
+    "empty": "Навыки по текущему фильтру не найдены.",
+    "inspect": "Подробнее",
+    "scope": {
+      "label": "Область",
+      "global": "Глобально по умолчанию",
+      "globalSub": "Применяется ко всем областям без собственных переопределений",
+      "workspacesHeading": "По рабочим областям",
+      "overrideBadge": "{count} правил",
+      "localBadge": "{count} локальных",
+      "missingDir": "Нет папки",
+      "addWorkspace": "Добавить область",
+      "pathLabel": "Абсолютный путь рабочей области",
+      "pathPlaceholder": "напр. /Users/me/repo или C:\\Projects\\my-app",
+      "titleLabel": "Название (необязательно)",
+      "titlePlaceholder": "По умолчанию имя папки",
+      "addConfirm": "Добавить",
+      "workspaceModeHint": "Отдельное управление навыками для области:",
+      "resetAll": "Сбросить к глобальным ({count})",
+      "resetDone": "Все переопределения для этой рабочей области очищены."
+    },
+    "stats": {
+      "total": "Всего навыков",
+      "enabled": "Активно",
+      "disabled": "Отключено",
+      "overrides": "Переопределений",
+      "workspaces": "Областей"
+    },
+    "create": {
+      "open": "Новый навык",
+      "title": "Создать навык (SKILL.md)",
+      "name": "Имя (kebab-case)",
+      "target": "Расположение",
+      "targetUser": "Глобально ~/.dsh/skills",
+      "targetWorkspace": "Область .dsh/skills",
+      "description": "Описание",
+      "descriptionPlaceholder": "Кратко опишите назначение навыка",
+      "whenToUse": "Когда использовать (необязательно)",
+      "whenToUsePlaceholder": "напр. При аудите релизных заметок",
+      "content": "Инструкции (Markdown)",
+      "contentPlaceholder": "# Шаги\n\n1. Проверить…",
+      "modelInvocable": "Разрешить автовызов моделью",
+      "userInvocable": "Разрешить ручной вызов /skill",
+      "submit": "Создать",
+      "done": "Навык создан: {path}"
+    },
+    "filter": {
+      "all": "Все",
+      "workspace": "Область",
+      "user": "Пользователь",
+      "builtin": "Встроенные",
+      "disabled": "Отключённые"
+    },
+    "group": {
+      "workspace": "Навыки рабочей области",
+      "user": "Глобальные навыки пользователя",
+      "builtin": "Встроенные и пресет-навыки"
+    },
+    "source": {
+      "project-dsh": "Проект .dsh",
+      "project-agents": "Проект .agents",
+      "user-dsh": "Пользователь .dsh",
+      "user-agents": "Пользователь .agents",
+      "custom": "Пресет",
+      "bundled": "Встроенный",
+      "runtime": "Рантайм"
+    },
+    "badge": {
+      "symlink": "Ссылка",
+      "manualOnly": "Только / вручную",
+      "shadowed": "Перекрыт {by}"
+    },
+    "override": {
+      "enabled": "Область ВКЛ",
+      "disabled": "Область ВЫКЛ",
+      "resetOne": "Сбросить к глобальному",
+      "label": "Политика области",
+      "mode": {
+        "inherit": "Как глобально",
+        "enabled": "Принудительно ВКЛ",
+        "disabled": "Принудительно ВЫКЛ"
+      }
+    },
+    "uninstall": {
+      "action": "Удалить навык",
+      "confirm": "Подтвердить",
+      "confirmSymlink": "Удалить ссылку",
+      "readonlyHint": "Встроенные навыки нельзя удалить; отключите переключателем",
+      "done": "Навык «{name}» удалён.",
+      "doneSymlink": "Ссылка «{name}» удалена (исходная папка сохранена)."
+    },
+    "detail": {
+      "provider": "Провайдер",
+      "globalState": "Глобально",
+      "location": "Путь",
+      "symlinkTarget": "Цель ссылки",
+      "files": "Файлы ({count})",
+      "instructions": "Инструкции SKILL.md",
+      "emptyBody": "(пусто)"
+    },
+    "diagnostics": {
+      "title": "Найдено некорректных файлов навыков: {count}"
+    }
+  },
+  "mcp": {
+    "title": "MCP-серверы",
+    "subtitle": "Управление управляемыми и профильными MCP-серверами, импорт JSON, переключение и реальная проверка протокола",
+    "searchPlaceholder": "Поиск по имени, адресу или инструменту…",
+    "loading": "Загрузка MCP-серверов…",
+    "empty": "MCP-серверы не настроены или не соответствуют фильтру.",
+    "inspect": "Подробнее",
+    "toolCount": "{count} инстр.",
+    "restart": "Переподключить",
+    "restarted": "Запрошено переподключение «{name}».",
+    "stats": {
+      "total": "Всего серверов",
+      "connected": "Подключено",
+      "tools": "Инструменты",
+      "attention": "Ошибки"
+    },
+    "filter": {
+      "all": "Все",
+      "connected": "Подключённые",
+      "attention": "С ошибками",
+      "disabled": "Отключённые",
+      "streamable-http": "HTTP",
+      "stdio": "Stdio"
+    },
+    "status": {
+      "connected": "Подключён",
+      "connecting": "Подключение",
+      "reconnecting": "Переподключение",
+      "waiting-credentials": "Нужны ключи",
+      "disabled": "Отключён",
+      "failed": "Ошибка",
+      "closed": "Закрыт"
+    },
+    "origin": {
+      "managed": "Управляемый",
+      "profile-client": "Профиль",
+      "plugin": "Плагин"
+    },
+    "probe": {
+      "test": "Проверить",
+      "testAll": "Проверить все",
+      "testDraft": "Проверить связь",
+      "okSummary": "Доступен · {ms} мс · найдено {count} инстр.",
+      "failSummary": "Ошибка ({stage}) · {ms} мс",
+      "stage": {
+        "connect": "рукопожатие",
+        "list": "tools/list"
+      },
+      "showTools": "Показать инструменты ({count})",
+      "hideTools": "Скрыть",
+      "cleanupWarn": "Предупреждение очистки: {error}",
+      "allDone": "Проверка завершена: доступно {ok}/{total}."
+    },
+    "failureHint": {
+      "timeout": "Убедитесь, что сервер запущен и доступен, либо увеличьте таймаут.",
+      "connectionRefused": "Соединение отклонено. Проверьте хост и порт MCP-сервера.",
+      "auth": "Доступ запрещён. Проверьте заголовки Authorization или ${credential:...}.",
+      "commandNotFound": "Команда не найдена. Проверьте PATH или укажите полный путь.",
+      "notFound": "HTTP 404. Проверьте путь Streamable HTTP (обычно /mcp).",
+      "protocol": "Некорректный ответ MCP JSON-RPC 2.0. Проверьте тип транспорта.",
+      "cleanup": "Предыдущее соединение не закрылось чисто; перезапустите хост.",
+      "unknown": "Проверьте параметры сервера и логи, затем повторите проверку."
+    },
+    "form": {
+      "addOpen": "Добавить",
+      "addTitle": "Добавить MCP-сервер",
+      "editTitle": "Изменить MCP-сервер: {name}",
+      "name": "Имя сервера",
+      "transport": "Транспорт",
+      "url": "URL эндпоинта",
+      "headers": "Заголовки",
+      "command": "Команда",
+      "args": "Аргументы",
+      "cwd": "Рабочий каталог (необязательно)",
+      "cwdPlaceholder": "Пусто — каталог по умолчанию",
+      "env": "Переменные окружения",
+      "addRow": "Добавить строку",
+      "advanced": "Таймауты и переподключение",
+      "startupTimeout": "Таймаут запуска (мс)",
+      "toolTimeout": "Таймаут вызова (мс, необязательно)",
+      "reconnect": "Автопереподключение",
+      "enableNow": "Включить после сохранения",
+      "saved": "MCP-сервер «{name}» сохранён."
+    },
+    "import": {
+      "open": "Импорт JSON",
+      "title": "Импорт конфигурации MCP (JSON)",
+      "hint": "Совместимо с mcpServers JSON из Claude Desktop / Cursor / ZCode",
+      "submit": "Импортировать",
+      "done": "Импортировано серверов MCP: {count}."
+    },
+    "uninstall": {
+      "action": "Удалить сервер",
+      "confirm": "Подтвердить",
+      "readonlyHint": "Серверы плагинов и унаследованные нельзя удалить здесь",
+      "done": "MCP-сервер «{name}» удалён."
+    },
+    "detail": {
+      "namespace": "Префикс инструментов",
+      "timeouts": "Таймауты",
+      "entryId": "Profile Entry ID",
+      "liveTools": "Активные инструменты ({count})",
+      "noLiveTools": "Инструменты ещё не зарегистрированы (нажмите Проверить)"
+    }
+  },
+  "errors": {
+    "loadSkills": "Не удалось загрузить каталог навыков.",
+    "loadMcp": "Не удалось загрузить список MCP-серверов.",
+    "save": "Не удалось сохранить изменения.",
+    "uninstall": "Не удалось выполнить удаление.",
+    "probe": "Ошибка проверки доступности.",
+    "openDir": "Не удалось открыть каталог."
+  }
+}
