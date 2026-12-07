@@ -1,5 +1,4 @@
 import React from 'react';
-import { IconApiOutlineMedium, IconSkillOutlineMedium } from '@deepseek-ai/dsh-client-ui-primitives';
 import de from '../../locale/de.json' with { type: 'json' };
 import en from '../../locale/en.json' with { type: 'json' };
 import es from '../../locale/es.json' with { type: 'json' };
@@ -23,11 +22,49 @@ const COMMAND_NAME = 'skill-manager';
 type Translator = (key: string, params?: Record<string, unknown>) => string;
 
 export function SkillsNavIcon({ size }: { size?: number }) {
-  return <IconSkillOutlineMedium size={size ?? 16} />;
+  const s = size ?? 16;
+  return (
+    <svg
+      width={s}
+      height={s}
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.45"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M8.5 13.75H4a1.5 1.5 0 0 1-1.5-1.5v-8.5A1.5 1.5 0 0 1 4 2.25h6.5A1.5 1.5 0 0 1 12 3.75V8.4" />
+      <path d="M5.25 5.65h4.25M5.25 8.4h2.6" />
+      <path
+        d="M11.6 9.4c.18 1.38.92 2.12 2.3 2.3-1.38.18-2.12.92-2.3 2.3-.18-1.38-.92-2.12-2.3-2.3 1.38-.18 2.12-.92 2.3-2.3Z"
+        fill="currentColor"
+        stroke="none"
+      />
+    </svg>
+  );
 }
 
 export function McpNavIcon({ size }: { size?: number }) {
-  return <IconApiOutlineMedium size={size ?? 16} />;
+  const s = size ?? 16;
+  return (
+    <svg
+      width={s}
+      height={s}
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.45"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M6.2 2.2v2.6M9.8 2.2v2.6" />
+      <path d="M4.2 4.8h7.6v2.1a3.8 3.8 0 0 1-7.6 0V4.8Z" />
+      <path d="M8 10.7v3.1" />
+    </svg>
+  );
 }
 
 function matchesCommandLabel(label: string, query: string): boolean {
