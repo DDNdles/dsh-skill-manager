@@ -1,91 +1,64 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="640" height="300" viewBox="0 0 640 300" fill="none">
-  <rect width="640" height="300" rx="14" fill="#F5F6FC" />
-  <!-- Left card: Settings -> Skills (per-workspace) -->
-  <rect x="18" y="18" width="294" height="264" rx="12" fill="#FFFFFF" stroke="#E2E7F4" />
-  <path d="M18 30C18 23.3726 23.3726 18 30 18H300C306.627 18 312 23.3726 312 30V50H18V30Z" fill="#F8FAFF" />
-  <line x1="18" y1="50" x2="312" y2="50" stroke="#E5E9F5" />
-  <circle cx="34" cy="34" r="7" fill="url(#dsm_zh_blue)" />
-  <text x="47" y="38" font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif" font-size="11" font-weight="600" fill="#0F172A">设置 · 技能管理</text>
-  <rect x="210" y="25" width="90" height="18" rx="9" fill="#EFF6FF" stroke="#BFDBFE" />
-  <text x="255" y="37" text-anchor="middle" font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif" font-size="9.5" font-weight="600" fill="#1D4ED8">工作区: web-app</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 300" width="640" height="300" role="img" aria-label="DSH 技能与 MCP 服务器极简双设置页预览">
+  <rect width="640" height="300" rx="16" fill="#f7f8fa"/>
+  <!-- Left panel: Skills (General Settings minimalist rhythm) -->
+  <rect x="16" y="16" width="298" height="268" rx="14" fill="#ffffff" stroke="#e5e7eb" stroke-width="0.75"/>
+  <text x="34" y="42" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" font-size="13" font-weight="500" fill="#111827">技能</text>
+  <line x1="34" y1="54" x2="296" y2="54" stroke="#eef0f3" stroke-width="0.75"/>
+  <!-- Row 1: Scope selector -->
+  <text x="34" y="76" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" font-size="11.5" fill="#111827">管理范围</text>
+  <text x="34" y="91" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" font-size="9.5" fill="#8b95a5">~/projects/my-app · 2 项覆盖</text>
+  <rect x="202" y="66" width="94" height="26" rx="8" fill="#f3f4f6"/>
+  <text x="214" y="83" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" font-size="10.5" fill="#111827">my-app ▾</text>
+  <line x1="34" y1="104" x2="296" y2="104" stroke="#eef0f3" stroke-width="0.75"/>
+  <!-- Row 2: Skill 1 (override pill) -->
+  <text x="34" y="126" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" font-size="11.5" fill="#111827">code-review</text>
+  <text x="34" y="141" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" font-size="9.5" fill="#8b95a5">自动审查改动、边界条件与单测</text>
+  <rect x="214" y="116" width="82" height="24" rx="8" fill="#f3f4f6"/>
+  <text x="226" y="132" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" font-size="10" fill="#111827">强制开启 ▾</text>
+  <line x1="34" y1="154" x2="296" y2="154" stroke="#eef0f3" stroke-width="0.75"/>
+  <!-- Row 3: Skill 2 (native black pill switch ON) -->
+  <text x="34" y="176" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" font-size="11.5" fill="#111827">ustc-107</text>
+  <text x="34" y="191" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" font-size="9.5" fill="#8b95a5">软链接 · Slurm 作业与 GPU 管理</text>
+  <rect x="262" y="168" width="34" height="19" rx="9.5" fill="#111827"/>
+  <circle cx="286" cy="177.5" r="7" fill="#ffffff"/>
+  <line x1="34" y1="204" x2="296" y2="204" stroke="#eef0f3" stroke-width="0.75"/>
+  <!-- Row 4: Skill 3 (switch OFF) -->
+  <text x="34" y="226" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" font-size="11.5" fill="#6b7280">legacy-helper</text>
+  <text x="34" y="241" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" font-size="9.5" fill="#8b95a5">已在本工作区关闭</text>
+  <rect x="262" y="218" width="34" height="19" rx="9.5" fill="#e5e7eb"/>
+  <circle cx="272" cy="227.5" r="7" fill="#ffffff"/>
 
-  <!-- Skill row 1: enabled with workspace override -->
-  <rect x="30" y="62" width="270" height="48" rx="9" fill="#F8FAFF" stroke="#DCE6FA" />
-  <text x="42" y="81" font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif" font-size="11" font-weight="600" fill="#1E293B">frontend-design</text>
-  <rect x="136" y="70" width="54" height="15" rx="7.5" fill="#DBEAFE" />
-  <text x="163" y="80.5" text-anchor="middle" font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif" font-size="8.5" font-weight="600" fill="#1D4ED8">工作区启用</text>
-  <text x="42" y="99" font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif" font-size="9.5" fill="#64748B">.dsh/skills · 覆盖全局默认</text>
-  <rect x="258" y="77" width="30" height="16" rx="8" fill="#2563EB" />
-  <circle cx="280" cy="85" r="5.5" fill="#FFFFFF" />
-
-  <!-- Skill row 2: disabled in this workspace -->
-  <rect x="30" y="118" width="270" height="48" rx="9" fill="#FFFFFF" stroke="#E5E9F5" />
-  <text x="42" y="137" font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif" font-size="11" font-weight="600" fill="#475569">ustc-107</text>
-  <rect x="97" y="126" width="44" height="15" rx="7.5" fill="#FEF3C7" />
-  <text x="119" y="136.5" text-anchor="middle" font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif" font-size="8.5" font-weight="600" fill="#B45309">软链目录</text>
-  <text x="42" y="155" font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif" font-size="9.5" fill="#94A3B8">仅本工作区禁用 · 卸载不删源目录</text>
-  <rect x="258" y="133" width="30" height="16" rx="8" fill="#CBD5E1" />
-  <circle cx="266" cy="141" r="5.5" fill="#FFFFFF" />
-
-  <!-- Skill row 3: inherited global -->
-  <rect x="30" y="174" width="270" height="46" rx="9" fill="#FFFFFF" stroke="#E5E9F5" />
-  <text x="42" y="193" font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif" font-size="11" font-weight="600" fill="#1E293B">find-skills</text>
-  <rect x="104" y="182" width="48" height="15" rx="7.5" fill="#ECFDF5" />
-  <text x="128" y="192.5" text-anchor="middle" font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif" font-size="8.5" font-weight="600" fill="#047857">继承全局</text>
-  <text x="42" y="210" font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif" font-size="9.5" fill="#64748B">~/.dsh/skills · 即时同步会话</text>
-  <rect x="258" y="189" width="30" height="16" rx="8" fill="#2563EB" />
-  <circle cx="280" cy="197" r="5.5" fill="#FFFFFF" />
-
-  <!-- Left footer -->
-  <rect x="30" y="232" width="270" height="36" rx="8" fill="#F8FAFC" stroke="#E2E8F0" stroke-dasharray="3 3" />
-  <text x="165" y="254" text-anchor="middle" font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif" font-size="9.8" fill="#64748B">按工作区独立启用 / 禁用 · 卸载二次确认</text>
-
-  <!-- Right card: Settings -> MCP Servers (connectivity probe) -->
-  <rect x="328" y="18" width="294" height="264" rx="12" fill="#FFFFFF" stroke="#D5DFF8" stroke-width="1.4" />
-  <path d="M328 30C328 23.3726 333.373 18 340 18H610C616.627 18 622 23.3726 622 30V50H328V30Z" fill="#F8FAFF" />
-  <line x1="328" y1="50" x2="622" y2="50" stroke="#E5E9F5" />
-  <circle cx="344" cy="34" r="7" fill="url(#dsm_zh_teal)" />
-  <text x="357" y="38" font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif" font-size="11" font-weight="600" fill="#0F172A">设置 · MCP 服务器</text>
-  <rect x="536" y="25" width="74" height="18" rx="9" fill="#2563EB" />
-  <text x="573" y="37" text-anchor="middle" font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif" font-size="9.5" font-weight="600" fill="#FFFFFF">全部探活</text>
-
-  <!-- MCP row 1: connected HTTP -->
-  <rect x="340" y="62" width="270" height="72" rx="9" fill="#F8FAFF" stroke="#DCE6FA" />
-  <circle cx="354" cy="79" r="4.5" fill="#10B981" />
-  <text x="365" y="83" font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif" font-size="11" font-weight="600" fill="#0F172A">magpie</text>
-  <rect x="412" y="71" width="52" height="15" rx="7.5" fill="#E0E7FF" />
-  <text x="438" y="81.5" text-anchor="middle" font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif" font-size="8.5" font-weight="600" fill="#3730A3">独立配置</text>
-  <rect x="470" y="71" width="60" height="15" rx="7.5" fill="#ECFDF5" />
-  <text x="500" y="81.5" text-anchor="middle" font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif" font-size="8.5" font-weight="600" fill="#047857">HTTP · 42ms</text>
-  <rect x="568" y="71" width="30" height="16" rx="8" fill="#2563EB" />
-  <circle cx="590" cy="79" r="5.5" fill="#FFFFFF" />
-  <rect x="352" y="96" width="246" height="26" rx="6" fill="#FFFFFF" stroke="#E2E8F0" />
-  <circle cx="364" cy="109" r="3" fill="#10B981" />
-  <text x="373" y="112.5" font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif" font-size="9.5" fill="#047857">连通正常 · 已发现 12 个工具 (tools/list)</text>
-
-  <!-- MCP row 2: managed stdio + hint -->
-  <rect x="340" y="144" width="270" height="76" rx="9" fill="#FFFFFF" stroke="#E5E9F5" />
-  <circle cx="354" cy="161" r="4.5" fill="#F59E0B" />
-  <text x="365" y="165" font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif" font-size="11" font-weight="600" fill="#0F172A">github-mcp</text>
-  <rect x="434" y="153" width="38" height="15" rx="7.5" fill="#F1F5F9" />
-  <text x="453" y="163.5" text-anchor="middle" font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif" font-size="8.5" font-weight="600" fill="#475569">Stdio</text>
-  <rect x="544" y="152" width="54" height="18" rx="6" fill="#EFF6FF" stroke="#BFDBFE" />
-  <text x="571" y="164" text-anchor="middle" font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif" font-size="9" font-weight="600" fill="#1D4ED8">检测连通</text>
-  <rect x="352" y="178" width="246" height="30" rx="6" fill="#FFFBEB" stroke="#FDE68A" />
-  <text x="362" y="196.5" font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif" font-size="9.3" fill="#92400E">鉴权失败 401 · 请检查环境变量或凭证配置</text>
-
-  <!-- Right footer -->
-  <rect x="340" y="232" width="270" height="36" rx="8" fill="#F8FAFC" stroke="#E2E8F0" stroke-dasharray="3 3" />
-  <text x="475" y="254" text-anchor="middle" font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif" font-size="9.8" fill="#64748B">托管 + 独立 MCP 统一纳管 · 支持 JSON 批量导入</text>
-
-  <defs>
-    <linearGradient id="dsm_zh_blue" x1="0" y1="0" x2="1" y2="1">
-      <stop stop-color="#69B9FF" />
-      <stop offset="1" stop-color="#1F5FC9" />
-    </linearGradient>
-    <linearGradient id="dsm_zh_teal" x1="0" y1="0" x2="1" y2="1">
-      <stop stop-color="#45E7A4" />
-      <stop offset="1" stop-color="#05909D" />
-    </linearGradient>
-  </defs>
+  <!-- Right panel: MCP Servers (General Settings minimalist rhythm) -->
+  <rect x="326" y="16" width="298" height="268" rx="14" fill="#ffffff" stroke="#e5e7eb" stroke-width="0.75"/>
+  <text x="344" y="42" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" font-size="13" font-weight="500" fill="#111827">MCP 服务器</text>
+  <line x1="344" y1="54" x2="606" y2="54" stroke="#eef0f3" stroke-width="0.75"/>
+  <!-- Row 1: Probe all -->
+  <text x="344" y="76" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" font-size="11.5" fill="#111827">检测全部</text>
+  <text x="344" y="91" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" font-size="9.5" fill="#8b95a5">2/3 已连接 · 18 可用工具</text>
+  <rect x="536" y="66" width="70" height="26" rx="8" fill="#ffffff" stroke="#e5e7eb" stroke-width="0.75"/>
+  <text x="550" y="83" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" font-size="10.5" fill="#111827">检测全部</text>
+  <line x1="344" y1="104" x2="606" y2="104" stroke="#eef0f3" stroke-width="0.75"/>
+  <!-- Row 2: MCP 1 -->
+  <circle cx="348" cy="122" r="3.5" fill="#16a34a"/>
+  <text x="358" y="126" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" font-size="11.5" fill="#111827">magpie</text>
+  <text x="404" y="126" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" font-size="9.5" fill="#8b95a5">HTTP · 42ms</text>
+  <text x="344" y="141" font-family="ui-monospace,Consolas,monospace" font-size="9" fill="#8b95a5">http://127.0.0.1:3425/mcp/hub</text>
+  <rect x="572" y="118" width="34" height="19" rx="9.5" fill="#111827"/>
+  <circle cx="596" cy="127.5" r="7" fill="#ffffff"/>
+  <line x1="344" y1="154" x2="606" y2="154" stroke="#eef0f3" stroke-width="0.75"/>
+  <!-- Row 3: MCP 2 -->
+  <circle cx="348" cy="172" r="3.5" fill="#16a34a"/>
+  <text x="358" y="176" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" font-size="11.5" fill="#111827">github</text>
+  <text x="398" y="176" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" font-size="9.5" fill="#8b95a5">Stdio · 12 个工具</text>
+  <text x="344" y="191" font-family="ui-monospace,Consolas,monospace" font-size="9" fill="#8b95a5">npx -y @mcp/server-github</text>
+  <rect x="572" y="168" width="34" height="19" rx="9.5" fill="#111827"/>
+  <circle cx="596" cy="177.5" r="7" fill="#ffffff"/>
+  <line x1="344" y1="204" x2="606" y2="204" stroke="#eef0f3" stroke-width="0.75"/>
+  <!-- Row 4: MCP 3 failed -->
+  <circle cx="348" cy="222" r="3.5" fill="#dc2626"/>
+  <text x="358" y="226" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" font-size="11.5" fill="#111827">staging-api</text>
+  <text x="424" y="226" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" font-size="9.5" fill="#dc2626">连接失败</text>
+  <text x="344" y="241" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" font-size="9.5" fill="#dc2626">401 Unauthorized · 请检查认证头</text>
+  <rect x="572" y="218" width="34" height="19" rx="9.5" fill="#e5e7eb"/>
+  <circle cx="582" cy="227.5" r="7" fill="#ffffff"/>
 </svg>

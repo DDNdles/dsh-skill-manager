@@ -1,5 +1,5 @@
 import React from 'react';
-import { Plug, WandSparkles } from 'lucide-react';
+import { IconApiOutlineMedium, IconSkillOutlineMedium } from '@deepseek-ai/dsh-client-ui-primitives';
 import de from '../../locale/de.json' with { type: 'json' };
 import en from '../../locale/en.json' with { type: 'json' };
 import es from '../../locale/es.json' with { type: 'json' };
@@ -23,11 +23,11 @@ const COMMAND_NAME = 'skill-manager';
 type Translator = (key: string, params?: Record<string, unknown>) => string;
 
 export function SkillsNavIcon({ size }: { size?: number }) {
-  return <WandSparkles size={size ?? 16} strokeWidth={1.75} />;
+  return <IconSkillOutlineMedium size={size ?? 16} />;
 }
 
 export function McpNavIcon({ size }: { size?: number }) {
-  return <Plug size={size ?? 16} strokeWidth={1.75} />;
+  return <IconApiOutlineMedium size={size ?? 16} />;
 }
 
 function matchesCommandLabel(label: string, query: string): boolean {

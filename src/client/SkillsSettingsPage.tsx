@@ -1,28 +1,33 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  AlertTriangle,
-  Check,
-  ChevronDown,
-  ChevronRight,
-  FolderGit2,
-  FolderOpen,
-  FolderPlus,
-  Globe,
-  Link2,
-  Loader2,
-  Plus,
-  RefreshCw,
-  RotateCcw,
-  Search,
-  Trash2,
-  WandSparkles,
-  X,
-} from 'lucide-react';
+  Button,
+  IconChevronDownOutlineRegular,
+  IconEllipsisOutlineRegular,
+  IconFolderOpenOutlineRegular,
+  IconGlobeOutlineRegular,
+  IconInfoOutlineRegular,
+  IconLinkOutlineRegular,
+  IconLoadingOutlineRegular,
+  IconPlusOutlineRegular,
+  IconProjectAddOutlineRegular,
+  IconRefreshOutlineRegular,
+  IconSearchOutlineRegular,
+  IconTrashOutlineRegular,
+  IconWarningOutlineRegular,
+  Input,
+  Menu,
+  MenuItemButton,
+  Modal,
+  SegmentedControl,
+  Switch,
+  Tag,
+  Toast,
+  Tooltip,
+} from '@deepseek-ai/dsh-client-ui-primitives';
 import type {
   SkillCatalogResponse,
   SkillDetailPayload,
   SkillListItem,
-  WorkspaceEntry,
   WorkspaceOverrideState,
 } from '../core/types.js';
 import { rpc } from './rpc.js';
@@ -30,142 +35,203 @@ import { rpc } from './rpc.js';
 type Translator = (key: string, params?: Record<string, unknown>) => string;
 type SkillFilterTab = 'all' | 'workspace' | 'user' | 'builtin' | 'disabled';
 
-function WorkspaceScopeSelector({
-  workspaces,
-  selectedPath,
-  disabled,
-  t,
-  onSelect,
-}: {
-  workspaces: WorkspaceEntry[];
-  selectedPath: string | null;
-  disabled?: boolean;
-  t: Translator;
-  onSelect: (workspacePath: string | null) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement | null>(null);
-  const selected = workspaces.find((ws) => ws.path === selectedPath) ?? null;
+interface ToastNotice {
+  seq: number;
+  text: string;
+  tone?: 'default' | 'success';
+}
 
-  useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (event: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(event.target as Node)) setOpen(false);
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
-    };
-    document.addEventListener('mousedown', onPointerDown);
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, [open]);
+function SkillRow({
+  skill,
+  selectedWorkspace,
+  expanded,
+  detail,
+  detailLoading,
+  busy,
+  t,
+  onToggleDetail,
+  onToggleGlobal,
+  onSetOverride,
+  onOpenDir,
+  onRequestUninstall,
+}: {
+  skill: SkillListItem;
+  selectedWorkspace: string | null;
+  expanded: boolean;
+  detail?: SkillDetailPayload;
+  detailLoading: boolean;
+  busy: boolean;
+  t: Translator;
+  onToggleDetail: (skill: SkillListItem) => void;
+  onToggleGlobal: (skill: SkillListItem, enabled: boolean) => void;
+  onSetOverride: (skill: SkillListItem, override: WorkspaceOverrideState) => void;
+  onOpenDir: (dirPath: string) => void;
+  onRequestUninstall: (skill: SkillListItem) => void;
+}) {
+  const [overrideMenuOpen, setOverrideMenuOpen] = useState(false);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+
+  const overrideLabel = t(`skills.override.mode.${skill.workspaceOverride}`);
+
+  const targetDir = skill.baseDir ?? skill.entryPath;
+  const hasSecondaryActions = Boolean(targetDir) || skill.removable;
 
   return (
-    <div className="dsm-select-rich" ref={rootRef}>
-      <button
-        type="button"
-        className="dsm-select-trigger"
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-label={t('skills.scope.label')}
-        disabled={disabled}
-        onClick={() => setOpen((v) => !v)}
-      >
-        <span className="dsm-select-trigger-main">
-          <span className="dsm-select-trigger-icon" aria-hidden="true">
-            {selected ? <FolderGit2 size={15} /> : <Globe size={15} />}
-          </span>
-          <span className="dsm-select-trigger-text">
-            <span className="dsm-select-trigger-title">
-              {selected ? selected.title : t('skills.scope.global')}
-            </span>
-            <span className="dsm-select-trigger-sub">
-              {selected ? selected.path : t('skills.scope.globalSub')}
-            </span>
-          </span>
-        </span>
-        <ChevronDown size={14} className="dsm-select-chevron" aria-hidden="true" />
-      </button>
-
-      <div className="dsm-select-popover" role="listbox" hidden={!open}>
+    <div className={`dsm-item ${skill.enabled ? '' : 'is-muted'}`.trim()}>
+      <div className="dsm-row">
         <button
           type="button"
-          role="option"
-          aria-selected={selectedPath === null}
-          className={`dsm-select-option ${selectedPath === null ? 'is-active' : ''}`.trim()}
-          onClick={() => {
-            setOpen(false);
-            onSelect(null);
-          }}
+          className="dsm-row-trigger"
+          aria-expanded={expanded}
+          onClick={() => onToggleDetail(skill)}
         >
-          <span className="dsm-select-option-icon" aria-hidden="true">
-            <Globe size={15} />
+          <span className="dsm-row-title-line">
+            <span className="dsm-row-title">{skill.name}</span>
+            {skill.isSymlink ? <Tag tone="outline">{t('skills.badge.symlink')}</Tag> : null}
+            {skill.shadowed && skill.shadowedBy ? (
+              <Tag tone="outline">{t('skills.badge.shadowed', { by: skill.shadowedBy })}</Tag>
+            ) : null}
+            {selectedWorkspace && skill.workspaceOverride !== 'inherit' ? (
+              <Tag tone="outline">{overrideLabel}</Tag>
+            ) : null}
           </span>
-          <span className="dsm-select-option-body">
-            <span className="dsm-select-option-top">
-              <span className="dsm-select-option-title">{t('skills.scope.global')}</span>
-            </span>
-            <span className="dsm-select-option-path">{t('skills.scope.globalSub')}</span>
+          <span className="dsm-row-desc">
+            {skill.description || t('skills.detail.emptyBody')}
           </span>
-          {selectedPath === null ? (
-            <span className="dsm-select-option-check" aria-hidden="true">
-              <Check size={14} />
-            </span>
-          ) : null}
         </button>
 
-        {workspaces.length > 0 ? (
-          <div className="dsm-select-group-label">{t('skills.scope.workspacesHeading')}</div>
-        ) : null}
-
-        {workspaces.map((ws) => {
-          const active = selectedPath === ws.path;
-          return (
-            <button
-              key={ws.canonicalKey}
-              type="button"
-              role="option"
-              aria-selected={active}
-              className={`dsm-select-option ${active ? 'is-active' : ''}`.trim()}
-              onClick={() => {
-                setOpen(false);
-                onSelect(ws.path);
+        <div className="dsm-row-controls">
+          {selectedWorkspace ? (
+            <Menu
+              open={overrideMenuOpen}
+              onClose={() => setOverrideMenuOpen(false)}
+              portal
+              align="end"
+              selectedId={skill.workspaceOverride}
+              items={[
+                {
+                  id: 'inherit',
+                  label: `${t('skills.override.mode.inherit')} (${
+                    skill.globalEnabled ? t('common.enabled') : t('common.disabled')
+                  })`,
+                },
+                { id: 'enabled', label: t('skills.override.mode.enabled') },
+                { id: 'disabled', label: t('skills.override.mode.disabled') },
+              ]}
+              onSelect={(id) => {
+                setOverrideMenuOpen(false);
+                onSetOverride(skill, id as WorkspaceOverrideState);
               }}
+              anchor={
+                <button
+                  type="button"
+                  className="dsm-selector is-compact"
+                  disabled={busy}
+                  aria-haspopup="menu"
+                  aria-expanded={overrideMenuOpen}
+                  aria-label={`${skill.name}: ${overrideLabel}`}
+                  onClick={() => setOverrideMenuOpen((v) => !v)}
+                >
+                  <span className="dsm-selector-label">{overrideLabel}</span>
+                  <IconChevronDownOutlineRegular size={13} aria-hidden="true" />
+                </button>
+              }
+            />
+          ) : (
+            <Switch
+              checked={skill.enabled}
+              disabled={busy}
+              label={skill.name}
+              onChange={(next) => onToggleGlobal(skill, next)}
+            />
+          )}
+
+          {hasSecondaryActions ? (
+            <Menu
+              open={moreMenuOpen}
+              onClose={() => setMoreMenuOpen(false)}
+              portal
+              align="end"
+              anchor={
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={busy}
+                  aria-label={t('skills.inspect')}
+                  aria-haspopup="menu"
+                  aria-expanded={moreMenuOpen}
+                  icon={<IconEllipsisOutlineRegular size={15} />}
+                  onClick={() => setMoreMenuOpen((v) => !v)}
+                />
+              }
             >
-              <span className="dsm-select-option-icon" aria-hidden="true">
-                <FolderGit2 size={15} />
-              </span>
-              <span className="dsm-select-option-body">
-                <span className="dsm-select-option-top">
-                  <span className="dsm-select-option-title">{ws.title}</span>
-                  {ws.overrideCount > 0 ? (
-                    <span className="dsm-badge dsm-badge-blue">
-                      {t('skills.scope.overrideBadge', { count: ws.overrideCount })}
-                    </span>
-                  ) : null}
-                  {ws.projectSkillCount > 0 ? (
-                    <span className="dsm-badge dsm-badge-neutral">
-                      {t('skills.scope.localBadge', { count: ws.projectSkillCount })}
-                    </span>
-                  ) : null}
-                  {!ws.exists ? (
-                    <span className="dsm-badge dsm-badge-amber">{t('skills.scope.missingDir')}</span>
-                  ) : null}
-                </span>
-                <span className="dsm-select-option-path">{ws.path}</span>
-              </span>
-              {active ? (
-                <span className="dsm-select-option-check" aria-hidden="true">
-                  <Check size={14} />
-                </span>
+              <MenuItemButton
+                icon={<IconInfoOutlineRegular size={14} />}
+                onSelect={() => {
+                  setMoreMenuOpen(false);
+                  onToggleDetail(skill);
+                }}
+              >
+                {t('skills.inspect')}
+              </MenuItemButton>
+              {targetDir ? (
+                <MenuItemButton
+                  icon={<IconFolderOpenOutlineRegular size={14} />}
+                  onSelect={() => {
+                    setMoreMenuOpen(false);
+                    onOpenDir(targetDir);
+                  }}
+                >
+                  {t('skills.openDir')}
+                </MenuItemButton>
               ) : null}
-            </button>
-          );
-        })}
+              {skill.removable ? (
+                <MenuItemButton
+                  danger
+                  icon={<IconTrashOutlineRegular size={14} />}
+                  onSelect={() => {
+                    setMoreMenuOpen(false);
+                    onRequestUninstall(skill);
+                  }}
+                >
+                  {t('skills.uninstall.action')}
+                </MenuItemButton>
+              ) : null}
+            </Menu>
+          ) : null}
+        </div>
       </div>
+
+      {expanded ? (
+        <div className="dsm-drawer">
+          <div className="dsm-drawer-row">
+            <span className="dsm-mono">{skill.path ?? skill.source}</span>
+            {skill.isSymlink && skill.symlinkTarget ? (
+              <span className="dsm-row-meta">
+                <IconLinkOutlineRegular size={12} /> {skill.symlinkTarget}
+              </span>
+            ) : null}
+          </div>
+
+          {skill.whenToUse ? <div>{skill.whenToUse}</div> : null}
+
+          {detailLoading ? (
+            <div className="dsm-row-meta">{t('common.loading')}</div>
+          ) : detail ? (
+            <>
+              <div className="dsm-chips">
+                {detail.invocation.userInvocable ? <span className="dsm-chip">/{skill.name}</span> : null}
+                {detail.files.map((file) => (
+                  <span key={file} className="dsm-chip">
+                    {file}
+                  </span>
+                ))}
+              </div>
+              {detail.content ? <pre className="dsm-pre">{detail.content}</pre> : null}
+            </>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -176,21 +242,23 @@ export function SkillsSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
   const [loading, setLoading] = useState(true);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [toast, setToast] = useState<ToastNotice | null>(null);
 
+  const [scopeMenuOpen, setScopeMenuOpen] = useState(false);
+  const [filterMenuOpen, setFilterMenuOpen] = useState(false);
   const [filterTab, setFilterTab] = useState<SkillFilterTab>('all');
   const [query, setQuery] = useState('');
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
   const [detailMap, setDetailMap] = useState<Record<string, SkillDetailPayload>>({});
   const [detailLoading, setDetailLoading] = useState<string | null>(null);
-  const [confirmUninstallKey, setConfirmUninstallKey] = useState<string | null>(null);
+  const [uninstallTarget, setUninstallTarget] = useState<SkillListItem | null>(null);
 
-  // Add custom workspace inline form
+  // Add workspace modal
   const [showAddWs, setShowAddWs] = useState(false);
   const [newWsPath, setNewWsPath] = useState('');
   const [newWsTitle, setNewWsTitle] = useState('');
 
-  // Create new skill inline form
+  // Create skill modal
   const [showCreate, setShowCreate] = useState(false);
   const [createName, setCreateName] = useState('');
   const [createDesc, setCreateDesc] = useState('');
@@ -199,6 +267,10 @@ export function SkillsSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
   const [createTarget, setCreateTarget] = useState<'user' | 'workspace'>('user');
   const [createModelInvocable, setCreateModelInvocable] = useState(true);
   const [createUserInvocable, setCreateUserInvocable] = useState(true);
+
+  const pushToast = useCallback((text: string, tone: 'default' | 'success' = 'success') => {
+    setToast({ seq: Date.now(), text, tone });
+  }, []);
 
   const loadCatalog = useCallback(
     async (workspacePath: string | null, signal?: AbortSignal) => {
@@ -226,7 +298,7 @@ export function SkillsSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
     const controller = new AbortController();
     setLoading(true);
     setExpandedKey(null);
-    setConfirmUninstallKey(null);
+    setUninstallTarget(null);
     void loadCatalog(selectedWorkspace, controller.signal);
     return () => controller.abort();
   }, [loadCatalog, selectedWorkspace]);
@@ -236,17 +308,15 @@ export function SkillsSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
     [catalog?.workspaces, selectedWorkspace],
   );
 
-  const handleToggleSkill = useCallback(
+  const handleToggleGlobal = useCallback(
     async (skill: SkillListItem, enabled: boolean) => {
       setBusyKey(skill.key);
       setError('');
-      setNotice('');
       try {
         const next = await rpc<SkillCatalogResponse>(ctx, 'toggleSkill', {
           key: skill.key,
           enabled,
-          workspacePath: selectedWorkspace,
-          workspaceTitle: activeWorkspace?.title,
+          workspacePath: null,
         });
         setCatalog(next);
         setDetailMap((prev) => {
@@ -260,7 +330,7 @@ export function SkillsSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
         setBusyKey(null);
       }
     },
-    [activeWorkspace?.title, ctx, selectedWorkspace, t],
+    [ctx, t],
   );
 
   const handleSetOverride = useCallback(
@@ -268,7 +338,6 @@ export function SkillsSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
       if (!selectedWorkspace) return;
       setBusyKey(skill.key);
       setError('');
-      setNotice('');
       try {
         const next = await rpc<SkillCatalogResponse>(ctx, 'setSkillOverride', {
           key: skill.key,
@@ -300,13 +369,13 @@ export function SkillsSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
         workspacePath: selectedWorkspace,
       });
       setCatalog(next);
-      setNotice(t('skills.scope.resetDone'));
+      pushToast(t('skills.scope.resetDone'));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t('errors.save'));
     } finally {
       setBusyKey(null);
     }
-  }, [ctx, selectedWorkspace, t]);
+  }, [ctx, pushToast, selectedWorkspace, t]);
 
   const handleAddWorkspace = useCallback(async () => {
     const trimmed = newWsPath.trim();
@@ -330,41 +399,35 @@ export function SkillsSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
     }
   }, [ctx, newWsPath, newWsTitle, t]);
 
-  const handleUninstall = useCallback(
-    async (skill: SkillListItem) => {
-      setBusyKey(skill.key);
-      setError('');
-      setNotice('');
-      try {
-        const res = await rpc<{ removedPath: string; wasSymlink: boolean; catalog: SkillCatalogResponse }>(
-          ctx,
-          'uninstallSkill',
-          {
-            key: skill.key,
-            workspacePath: selectedWorkspace,
-          },
-        );
-        setCatalog(res.catalog);
-        setConfirmUninstallKey(null);
-        if (expandedKey === skill.key) setExpandedKey(null);
-        setNotice(
-          res.wasSymlink
-            ? t('skills.uninstall.doneSymlink', { name: skill.name })
-            : t('skills.uninstall.done', { name: skill.name }),
-        );
-      } catch (cause) {
-        setError(cause instanceof Error ? cause.message : t('errors.uninstall'));
-      } finally {
-        setBusyKey(null);
-      }
-    },
-    [ctx, expandedKey, selectedWorkspace, t],
-  );
+  const handleUninstall = useCallback(async () => {
+    if (!uninstallTarget) return;
+    const skill = uninstallTarget;
+    setBusyKey(skill.key);
+    setError('');
+    try {
+      const res = await rpc<{ removedPath: string; wasSymlink: boolean; catalog: SkillCatalogResponse }>(
+        ctx,
+        'uninstallSkill',
+        { key: skill.key, workspacePath: selectedWorkspace },
+      );
+      setCatalog(res.catalog);
+      setUninstallTarget(null);
+      if (expandedKey === skill.key) setExpandedKey(null);
+      pushToast(
+        res.wasSymlink
+          ? t('skills.uninstall.doneSymlink', { name: skill.name })
+          : t('skills.uninstall.done', { name: skill.name }),
+      );
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t('errors.uninstall'));
+    } finally {
+      setBusyKey(null);
+    }
+  }, [ctx, expandedKey, pushToast, selectedWorkspace, t, uninstallTarget]);
 
   const handleCreateSkill = useCallback(async () => {
     setBusyKey('__create__');
     setError('');
-    setNotice('');
     try {
       const res = await rpc<{ createdPath: string; catalog: SkillCatalogResponse }>(ctx, 'createSkill', {
         name: createName.trim(),
@@ -382,7 +445,7 @@ export function SkillsSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
       setCreateDesc('');
       setCreateWhen('');
       setCreateBody('');
-      setNotice(t('skills.create.done', { path: res.createdPath }));
+      pushToast(t('skills.create.done', { path: res.createdPath }));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t('errors.save'));
     } finally {
@@ -397,6 +460,7 @@ export function SkillsSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
     createUserInvocable,
     createWhen,
     ctx,
+    pushToast,
     selectedWorkspace,
     t,
   ]);
@@ -467,566 +531,407 @@ export function SkillsSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
     return groups.filter((g) => g.items.length > 0);
   }, [filteredSkills]);
 
+  const filterLabel = t(`skills.filter.${filterTab}`);
   const summary = catalog?.summary;
 
   return (
-    <div className="dsm dsm-page" data-testid="dsh-skill-manager-skills">
-      <div className="dsm-header">
-        <div className="dsm-header-text">
-          <h2 className="dsm-title">{t('skills.title')}</h2>
-          <p className="dsm-subtitle">{t('skills.subtitle')}</p>
+    <div className="dsm" data-testid="dsh-skill-manager-skills">
+      {/* Row 1: Scope selector — mirrors General Settings Permission / Language row */}
+      <div className="dsm-row">
+        <div className="dsm-row-text">
+          <div className="dsm-row-title">{t('skills.scope.label')}</div>
+          <div className="dsm-row-desc">
+            {activeWorkspace
+              ? `${activeWorkspace.path}${
+                  summary && summary.overrideCount > 0
+                    ? ` · ${t('skills.scope.overrideBadge', { count: summary.overrideCount })}`
+                    : ''
+                }`
+              : t('skills.scope.globalSub')}
+          </div>
         </div>
-        <div className="dsm-actions">
-          <button
-            type="button"
-            className="dsm-btn dsm-btn-sm dsm-btn-primary"
-            onClick={() => {
-              setCreateTarget(selectedWorkspace ? 'workspace' : 'user');
-              setShowCreate((v) => !v);
-            }}
+
+        <div className="dsm-row-controls">
+          {selectedWorkspace && (summary?.overrideCount ?? 0) > 0 ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={busyKey === '__reset_ws__'}
+              onClick={() => void handleResetWorkspace()}
+            >
+              {t('skills.scope.resetAll', { count: summary?.overrideCount ?? 0 })}
+            </Button>
+          ) : null}
+
+          <Menu
+            open={scopeMenuOpen}
+            onClose={() => setScopeMenuOpen(false)}
+            portal
+            align="end"
+            anchor={
+              <button
+                type="button"
+                className="dsm-selector"
+                disabled={loading}
+                aria-haspopup="menu"
+                aria-expanded={scopeMenuOpen}
+                aria-label={t('skills.scope.label')}
+                onClick={() => setScopeMenuOpen((v) => !v)}
+              >
+                <span className="dsm-selector-label">
+                  {activeWorkspace ? activeWorkspace.title : t('skills.scope.global')}
+                </span>
+                <IconChevronDownOutlineRegular size={14} aria-hidden="true" />
+              </button>
+            }
           >
-            <Plus size={14} />
-            {t('skills.create.open')}
-          </button>
-          {catalog?.roots.dshSkillsDir ? (
-            <button
-              type="button"
-              className="dsm-btn dsm-btn-sm"
-              onClick={() =>
-                void handleOpenDir(
-                  selectedWorkspace && catalog.roots.projectDshSkillsDir
-                    ? catalog.roots.projectDshSkillsDir
-                    : catalog.roots.dshSkillsDir,
+            <MenuItemButton
+              selected={selectedWorkspace === null}
+              icon={<IconGlobeOutlineRegular size={14} />}
+              onSelect={() => {
+                setScopeMenuOpen(false);
+                setSelectedWorkspace(null);
+              }}
+            >
+              <span className="dsm-menu-item-col">
+                <span>{t('skills.scope.global')}</span>
+                <span className="dsm-menu-item-sub">{t('skills.scope.globalSub')}</span>
+              </span>
+            </MenuItemButton>
+
+            {(catalog?.workspaces ?? []).map((ws) => (
+              <MenuItemButton
+                key={ws.canonicalKey}
+                selected={selectedWorkspace === ws.path}
+                icon={<IconFolderOpenOutlineRegular size={14} />}
+                onSelect={() => {
+                  setScopeMenuOpen(false);
+                  setSelectedWorkspace(ws.path);
+                }}
+              >
+                <span className="dsm-menu-item-col">
+                  <span>
+                    {ws.title}
+                    {ws.overrideCount > 0 ? ` (${ws.overrideCount})` : ''}
+                  </span>
+                  <span className="dsm-menu-item-sub">{ws.path}</span>
+                </span>
+              </MenuItemButton>
+            ))}
+
+            <MenuItemButton
+              icon={<IconProjectAddOutlineRegular size={14} />}
+              onSelect={() => {
+                setScopeMenuOpen(false);
+                setShowAddWs(true);
+              }}
+            >
+              {t('skills.scope.addWorkspace')}
+            </MenuItemButton>
+          </Menu>
+        </div>
+      </div>
+
+      {/* Row 2: Compact search, filter selector pill, and primary actions */}
+      <div className="dsm-toolbar">
+        <div className="dsm-toolbar-left">
+          <Input
+            type="search"
+            className="dsm-search"
+            icon={<IconSearchOutlineRegular size={14} />}
+            placeholder={t('skills.searchPlaceholder')}
+            aria-label={t('skills.searchPlaceholder')}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+
+          <Menu
+            open={filterMenuOpen}
+            onClose={() => setFilterMenuOpen(false)}
+            portal
+            align="start"
+            selectedId={filterTab}
+            items={[
+              { id: 'all', label: t('skills.filter.all') },
+              ...(selectedWorkspace ? [{ id: 'workspace', label: t('skills.filter.workspace') }] : []),
+              { id: 'user', label: t('skills.filter.user') },
+              { id: 'builtin', label: t('skills.filter.builtin') },
+              { id: 'disabled', label: t('skills.filter.disabled') },
+            ]}
+            onSelect={(id) => {
+              setFilterMenuOpen(false);
+              setFilterTab(id as SkillFilterTab);
+            }}
+            anchor={
+              <button
+                type="button"
+                className="dsm-selector is-compact"
+                aria-haspopup="menu"
+                aria-expanded={filterMenuOpen}
+                onClick={() => setFilterMenuOpen((v) => !v)}
+              >
+                <span className="dsm-selector-label">{filterLabel}</span>
+                <IconChevronDownOutlineRegular size={13} aria-hidden="true" />
+              </button>
+            }
+          />
+        </div>
+
+        <div className="dsm-toolbar-right">
+          <Tooltip label={t('common.refresh')} side="bottom" portal>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={loading}
+              aria-label={t('common.refresh')}
+              icon={
+                loading ? (
+                  <IconLoadingOutlineRegular size={14} className="dsm-spin" />
+                ) : (
+                  <IconRefreshOutlineRegular size={14} />
                 )
               }
-            >
-              <FolderOpen size={14} />
-              {t('skills.openDir')}
-            </button>
-          ) : null}
-          <button
-            type="button"
-            className="dsm-btn dsm-btn-sm dsm-btn-icon"
-            title={t('common.refresh')}
-            aria-label={t('common.refresh')}
-            disabled={loading}
-            onClick={() => void loadCatalog(selectedWorkspace)}
+              onClick={() => {
+                setLoading(true);
+                void loadCatalog(selectedWorkspace);
+              }}
+            />
+          </Tooltip>
+
+          <Button
+            variant="outline"
+            size="sm"
+            icon={<IconPlusOutlineRegular size={14} />}
+            onClick={() => {
+              setCreateTarget(selectedWorkspace ? 'workspace' : 'user');
+              setShowCreate(true);
+            }}
           >
-            <RefreshCw size={14} className={loading ? 'dsm-spin' : undefined} />
-          </button>
+            {t('skills.create.open')}
+          </Button>
         </div>
       </div>
 
       {error ? (
-        <div className="dsm-banner dsm-banner-error">
+        <div className="dsm-inline-alert" role="alert">
+          <IconWarningOutlineRegular size={14} />
           <span>{error}</span>
-          <button type="button" className="dsm-btn dsm-btn-xs dsm-btn-ghost" onClick={() => setError('')}>
-            <X size={13} />
-          </button>
         </div>
       ) : null}
 
-      {notice ? (
-        <div className="dsm-banner dsm-banner-success">
-          <span>{notice}</span>
-          <button type="button" className="dsm-btn dsm-btn-xs dsm-btn-ghost" onClick={() => setNotice('')}>
-            <X size={13} />
-          </button>
-        </div>
-      ) : null}
-
-      {/* Per-workspace scope switcher */}
-      <div className="dsm-card">
-        <div className="dsm-scope-row">
-          <div className="dsm-scope-left">
-            <span className="dsm-scope-label">{t('skills.scope.label')}</span>
-            <WorkspaceScopeSelector
-              workspaces={catalog?.workspaces ?? []}
-              selectedPath={selectedWorkspace}
-              disabled={loading}
-              t={t}
-              onSelect={(nextPath) => setSelectedWorkspace(nextPath)}
-            />
-          </div>
-          <div className="dsm-actions">
-            <button
-              type="button"
-              className="dsm-btn dsm-btn-sm"
-              onClick={() => setShowAddWs((v) => !v)}
-            >
-              <FolderPlus size={14} />
-              {t('skills.scope.addWorkspace')}
-            </button>
-          </div>
-        </div>
-
-        {showAddWs ? (
-          <div className="dsm-detail">
-            <div className="dsm-form-grid">
-              <div className="dsm-field is-wide">
-                <label className="dsm-field-label">{t('skills.scope.pathLabel')}</label>
-                <input
-                  type="text"
-                  className="dsm-input"
-                  value={newWsPath}
-                  placeholder={t('skills.scope.pathPlaceholder')}
-                  onChange={(e) => setNewWsPath(e.target.value)}
-                />
-              </div>
-              <div className="dsm-field is-wide">
-                <label className="dsm-field-label">{t('skills.scope.titleLabel')}</label>
-                <input
-                  type="text"
-                  className="dsm-input"
-                  value={newWsTitle}
-                  placeholder={t('skills.scope.titlePlaceholder')}
-                  onChange={(e) => setNewWsTitle(e.target.value)}
-                />
-              </div>
-            </div>
-            <div className="dsm-form-foot">
-              <span />
-              <div className="dsm-actions">
-                <button type="button" className="dsm-btn dsm-btn-sm" onClick={() => setShowAddWs(false)}>
-                  {t('common.cancel')}
-                </button>
-                <button
-                  type="button"
-                  className="dsm-btn dsm-btn-sm dsm-btn-primary"
-                  disabled={!newWsPath.trim() || busyKey === '__add_ws__'}
-                  onClick={() => void handleAddWorkspace()}
-                >
-                  {t('skills.scope.addConfirm')}
-                </button>
-              </div>
-            </div>
-          </div>
-        ) : null}
-
-        {selectedWorkspace ? (
-          <div className="dsm-scope-meta">
-            <div>
-              <strong>{t('skills.scope.workspaceModeHint')}</strong>{' '}
-              <span className="dsm-scope-path">{selectedWorkspace}</span>
-            </div>
-            <div className="dsm-actions">
-              {(summary?.overrideCount ?? 0) > 0 ? (
-                <button
-                  type="button"
-                  className="dsm-btn dsm-btn-xs"
-                  disabled={busyKey === '__reset_ws__'}
-                  onClick={() => void handleResetWorkspace()}
-                >
-                  <RotateCcw size={12} />
-                  {t('skills.scope.resetAll', { count: summary?.overrideCount ?? 0 })}
-                </button>
-              ) : null}
-            </div>
-          </div>
-        ) : null}
-      </div>
-
-      {/* Summary metrics */}
-      <div className="dsm-stats">
-        <div className="dsm-stat">
-          <span className="dsm-stat-val">{summary?.total ?? 0}</span>
-          <span className="dsm-stat-label">{t('skills.stats.total')}</span>
-        </div>
-        <div className="dsm-stat">
-          <span className="dsm-stat-val is-ok">{summary?.enabled ?? 0}</span>
-          <span className="dsm-stat-label">{t('skills.stats.enabled')}</span>
-        </div>
-        <div className="dsm-stat">
-          <span className="dsm-stat-val">{summary?.disabled ?? 0}</span>
-          <span className="dsm-stat-label">{t('skills.stats.disabled')}</span>
-        </div>
-        <div className="dsm-stat">
-          <span className="dsm-stat-val is-accent">
-            {selectedWorkspace ? summary?.overrideCount ?? 0 : catalog?.workspaces.length ?? 0}
-          </span>
-          <span className="dsm-stat-label">
-            {selectedWorkspace ? t('skills.stats.overrides') : t('skills.stats.workspaces')}
+      {catalog && catalog.diagnostics.length > 0 ? (
+        <div className="dsm-inline-alert" role="status">
+          <IconWarningOutlineRegular size={14} />
+          <span>
+            {t('skills.diagnostics.title', { count: catalog.diagnostics.length })}:{' '}
+            {catalog.diagnostics.map((d) => `${d.path} (${d.message})`).join(' · ')}
           </span>
         </div>
-      </div>
-
-      {/* Create Skill Inline Form */}
-      {showCreate ? (
-        <div className="dsm-card">
-          <div className="dsm-card-head">
-            <h3 className="dsm-card-title">
-              <WandSparkles size={15} />
-              {t('skills.create.title')}
-            </h3>
-            <button type="button" className="dsm-btn dsm-btn-xs dsm-btn-ghost" onClick={() => setShowCreate(false)}>
-              <X size={14} />
-            </button>
-          </div>
-          <div className="dsm-card-body">
-            <div className="dsm-form-grid">
-              <div className="dsm-field">
-                <label className="dsm-field-label">{t('skills.create.name')}</label>
-                <input
-                  type="text"
-                  className="dsm-input"
-                  value={createName}
-                  placeholder="my-custom-skill"
-                  onChange={(e) => setCreateName(e.target.value)}
-                />
-              </div>
-              <div className="dsm-field">
-                <label className="dsm-field-label">{t('skills.create.target')}</label>
-                <div className="dsm-seg">
-                  <button
-                    type="button"
-                    className={`dsm-seg-btn ${createTarget === 'user' || !selectedWorkspace ? 'is-active' : ''}`.trim()}
-                    onClick={() => setCreateTarget('user')}
-                  >
-                    {t('skills.create.targetUser')}
-                  </button>
-                  <button
-                    type="button"
-                    className={`dsm-seg-btn ${createTarget === 'workspace' && selectedWorkspace ? 'is-active' : ''}`.trim()}
-                    disabled={!selectedWorkspace}
-                    onClick={() => setCreateTarget('workspace')}
-                  >
-                    {t('skills.create.targetWorkspace')}
-                  </button>
-                </div>
-              </div>
-              <div className="dsm-field is-wide">
-                <label className="dsm-field-label">{t('skills.create.description')}</label>
-                <input
-                  type="text"
-                  className="dsm-input"
-                  value={createDesc}
-                  placeholder={t('skills.create.descriptionPlaceholder')}
-                  onChange={(e) => setCreateDesc(e.target.value)}
-                />
-              </div>
-              <div className="dsm-field is-wide">
-                <label className="dsm-field-label">{t('skills.create.whenToUse')}</label>
-                <input
-                  type="text"
-                  className="dsm-input"
-                  value={createWhen}
-                  placeholder={t('skills.create.whenToUsePlaceholder')}
-                  onChange={(e) => setCreateWhen(e.target.value)}
-                />
-              </div>
-              <div className="dsm-field is-wide">
-                <label className="dsm-field-label">{t('skills.create.content')}</label>
-                <textarea
-                  className="dsm-textarea is-mono"
-                  value={createBody}
-                  placeholder={t('skills.create.contentPlaceholder')}
-                  onChange={(e) => setCreateBody(e.target.value)}
-                />
-              </div>
-              <div className="dsm-field is-wide">
-                <div className="dsm-check-row">
-                  <label className="dsm-check">
-                    <input
-                      type="checkbox"
-                      checked={createModelInvocable}
-                      onChange={(e) => setCreateModelInvocable(e.target.checked)}
-                    />
-                    {t('skills.create.modelInvocable')}
-                  </label>
-                  <label className="dsm-check">
-                    <input
-                      type="checkbox"
-                      checked={createUserInvocable}
-                      onChange={(e) => setCreateUserInvocable(e.target.checked)}
-                    />
-                    {t('skills.create.userInvocable')}
-                  </label>
-                </div>
-              </div>
-            </div>
-            <div className="dsm-form-foot">
-              <span />
-              <div className="dsm-actions">
-                <button type="button" className="dsm-btn dsm-btn-sm" onClick={() => setShowCreate(false)}>
-                  {t('common.cancel')}
-                </button>
-                <button
-                  type="button"
-                  className="dsm-btn dsm-btn-sm dsm-btn-primary"
-                  disabled={!createName.trim() || !createDesc.trim() || busyKey === '__create__'}
-                  onClick={() => void handleCreateSkill()}
-                >
-                  {busyKey === '__create__' ? <Loader2 size={13} className="dsm-spin" /> : null}
-                  {t('skills.create.submit')}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
       ) : null}
 
-      {/* Search & filter bar */}
-      <div className="dsm-toolbar">
-        <div className="dsm-search-row">
-          <div className="dsm-input-wrap">
-            <span className="dsm-input-icon" aria-hidden="true">
-              <Search size={14} />
-            </span>
-            <input
-              type="text"
-              className="dsm-input has-icon"
-              value={query}
-              placeholder={t('skills.searchPlaceholder')}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </div>
-        </div>
-        <div className="dsm-tabs">
-          {(
-            [
-              ['all', summary?.total ?? 0],
-              ...(selectedWorkspace ? ([['workspace', summary?.workspaceSkills ?? 0]] as const) : []),
-              ['user', summary?.userSkills ?? 0],
-              ['builtin', summary?.builtinSkills ?? 0],
-              ['disabled', summary?.disabled ?? 0],
-            ] as Array<[SkillFilterTab, number]>
-          ).map(([tab, count]) => (
-            <button
-              key={tab}
-              type="button"
-              className={`dsm-tab ${filterTab === tab ? 'is-active' : ''}`.trim()}
-              onClick={() => setFilterTab(tab)}
-            >
-              <span>{t(`skills.filter.${tab}`)}</span>
-              <span className="dsm-tab-count">{count}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Grouped Skill List */}
+      {/* Flat hairline-separated skill rows */}
       {loading && !catalog ? (
-        <p className="dsm-empty">{t('skills.loading')}</p>
+        <div className="dsm-empty">{t('common.loading')}</div>
       ) : groupedSkills.length === 0 ? (
-        <p className="dsm-empty">{t('skills.empty')}</p>
+        <div className="dsm-empty">{t('skills.empty')}</div>
       ) : (
         groupedSkills.map((group) => (
-          <section key={group.id} className="dsm-group">
-            <div className="dsm-group-head">
-              <span className="dsm-group-title">
-                {t(`skills.group.${group.id}`)}
-                <span className="dsm-badge dsm-badge-neutral">{group.items.length}</span>
-              </span>
-            </div>
+          <React.Fragment key={group.id}>
+            {groupedSkills.length > 1 ? (
+              <div className="dsm-group-heading">
+                {t(`skills.group.${group.id}`)} ({group.items.length})
+              </div>
+            ) : null}
             <div className="dsm-list">
-              {group.items.map((skill) => {
-                const isExpanded = expandedKey === skill.key;
-                const detail = detailMap[skill.key];
-                const isBusy = busyKey === skill.key;
-                const confirming = confirmUninstallKey === skill.key;
-
-                return (
-                  <div key={skill.key} className={`dsm-item ${skill.enabled ? '' : 'is-disabled'}`.trim()}>
-                    <div className="dsm-item-main">
-                      <div className="dsm-item-info">
-                        <div className="dsm-item-head">
-                          <button
-                            type="button"
-                            className="dsm-btn dsm-btn-xs dsm-btn-ghost"
-                            aria-expanded={isExpanded}
-                            aria-label={t('skills.inspect')}
-                            onClick={() => void handleToggleDetail(skill)}
-                          >
-                            {isExpanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-                          </button>
-                          <span className="dsm-item-name">{skill.name}</span>
-                          <span className="dsm-badge dsm-badge-neutral">{t(`skills.source.${skill.source}`)}</span>
-                          {skill.isSymlink ? (
-                            <span className="dsm-badge dsm-badge-neutral" title={skill.symlinkTarget}>
-                              <Link2 size={10} />
-                              {t('skills.badge.symlink')}
-                            </span>
-                          ) : null}
-                          {!skill.invocation.modelInvocable ? (
-                            <span className="dsm-badge dsm-badge-amber">{t('skills.badge.manualOnly')}</span>
-                          ) : null}
-                          {skill.shadowed ? (
-                            <span className="dsm-badge dsm-badge-amber">
-                              {t('skills.badge.shadowed', { by: skill.shadowedBy ?? '' })}
-                            </span>
-                          ) : null}
-                          {selectedWorkspace && skill.workspaceOverride === 'enabled' ? (
-                            <span className="dsm-badge dsm-badge-green">{t('skills.override.enabled')}</span>
-                          ) : null}
-                          {selectedWorkspace && skill.workspaceOverride === 'disabled' ? (
-                            <span className="dsm-badge dsm-badge-red">{t('skills.override.disabled')}</span>
-                          ) : null}
-                        </div>
-                        <div className="dsm-item-desc">{skill.description}</div>
-                      </div>
-
-                      <div className="dsm-item-controls">
-                        {selectedWorkspace && skill.workspaceOverride !== 'inherit' ? (
-                          <button
-                            type="button"
-                            className="dsm-btn dsm-btn-xs dsm-btn-ghost"
-                            title={t('skills.override.resetOne')}
-                            aria-label={t('skills.override.resetOne')}
-                            disabled={isBusy}
-                            onClick={() => void handleSetOverride(skill, 'inherit')}
-                          >
-                            <RotateCcw size={12} />
-                          </button>
-                        ) : null}
-
-                        {confirming ? (
-                          <span className="dsm-confirm-bar">
-                            <button
-                              type="button"
-                              className="dsm-btn dsm-btn-xs dsm-btn-danger-solid"
-                              disabled={isBusy}
-                              onClick={() => void handleUninstall(skill)}
-                            >
-                              {isBusy ? <Loader2 size={12} className="dsm-spin" /> : null}
-                              {skill.isSymlink ? t('skills.uninstall.confirmSymlink') : t('skills.uninstall.confirm')}
-                            </button>
-                            <button
-                              type="button"
-                              className="dsm-btn dsm-btn-xs"
-                              disabled={isBusy}
-                              onClick={() => setConfirmUninstallKey(null)}
-                            >
-                              {t('common.cancel')}
-                            </button>
-                          </span>
-                        ) : (
-                          <button
-                            type="button"
-                            className="dsm-btn dsm-btn-xs dsm-btn-ghost"
-                            title={skill.removable ? t('skills.uninstall.action') : t('skills.uninstall.readonlyHint')}
-                            aria-label={t('skills.uninstall.action')}
-                            disabled={!skill.removable || isBusy}
-                            onClick={() => setConfirmUninstallKey(skill.key)}
-                          >
-                            <Trash2 size={13} />
-                          </button>
-                        )}
-
-                        <button
-                          type="button"
-                          role="switch"
-                          aria-checked={skill.enabled}
-                          aria-label={skill.name}
-                          className="dsm-toggle"
-                          disabled={isBusy}
-                          onClick={() => void handleToggleSkill(skill, !skill.enabled)}
-                        >
-                          <span className="dsm-toggle-knob" />
-                        </button>
-                      </div>
-                    </div>
-
-                    {isExpanded ? (
-                      <div className="dsm-detail">
-                        {selectedWorkspace ? (
-                          <div className="dsm-header">
-                            <span className="dsm-detail-k">{t('skills.override.label')}</span>
-                            <div className="dsm-seg" role="group">
-                              {(['inherit', 'enabled', 'disabled'] as WorkspaceOverrideState[]).map((mode) => (
-                                <button
-                                  key={mode}
-                                  type="button"
-                                  className={`dsm-seg-btn ${skill.workspaceOverride === mode ? 'is-active' : ''}`.trim()}
-                                  disabled={isBusy}
-                                  onClick={() => void handleSetOverride(skill, mode)}
-                                >
-                                  {t(`skills.override.mode.${mode}`)}
-                                </button>
-                              ))}
-                            </div>
-                          </div>
-                        ) : null}
-
-                        <div className="dsm-detail-grid">
-                          <div className="dsm-detail-field">
-                            <span className="dsm-detail-k">{t('skills.detail.provider')}</span>
-                            <span className="dsm-detail-v is-mono">{skill.provider}</span>
-                          </div>
-                          <div className="dsm-detail-field">
-                            <span className="dsm-detail-k">{t('skills.detail.globalState')}</span>
-                            <span className="dsm-detail-v">
-                              {skill.globalEnabled ? t('common.enabled') : t('common.disabled')}
-                            </span>
-                          </div>
-                          {skill.entryPath ? (
-                            <div className="dsm-detail-field is-wide">
-                              <span className="dsm-detail-k">{t('skills.detail.location')}</span>
-                              <span className="dsm-detail-v is-mono">{skill.entryPath}</span>
-                            </div>
-                          ) : null}
-                          {skill.symlinkTarget ? (
-                            <div className="dsm-detail-field is-wide">
-                              <span className="dsm-detail-k">{t('skills.detail.symlinkTarget')}</span>
-                              <span className="dsm-detail-v is-mono">{skill.symlinkTarget}</span>
-                            </div>
-                          ) : null}
-                        </div>
-
-                        {detailLoading === skill.key ? (
-                          <div className="dsm-detail-k">{t('common.loading')}</div>
-                        ) : detail ? (
-                          <>
-                            {detail.files.length > 0 ? (
-                              <div className="dsm-detail-field">
-                                <span className="dsm-detail-k">
-                                  {t('skills.detail.files', { count: detail.files.length })}
-                                </span>
-                                <div className="dsm-chip-list">
-                                  {detail.files.map((file) => (
-                                    <span key={file} className="dsm-chip">
-                                      {file}
-                                    </span>
-                                  ))}
-                                </div>
-                              </div>
-                            ) : null}
-                            <div className="dsm-detail-field">
-                              <span className="dsm-detail-k">{t('skills.detail.instructions')}</span>
-                              <pre className="dsm-code">{detail.content || t('skills.detail.emptyBody')}</pre>
-                            </div>
-                          </>
-                        ) : null}
-                      </div>
-                    ) : null}
-                  </div>
-                );
-              })}
+              {group.items.map((skill) => (
+                <SkillRow
+                  key={skill.key}
+                  skill={skill}
+                  selectedWorkspace={selectedWorkspace}
+                  expanded={expandedKey === skill.key}
+                  detail={detailMap[skill.key]}
+                  detailLoading={detailLoading === skill.key}
+                  busy={busyKey === skill.key}
+                  t={t}
+                  onToggleDetail={(s) => void handleToggleDetail(s)}
+                  onToggleGlobal={(s, en) => void handleToggleGlobal(s, en)}
+                  onSetOverride={(s, ov) => void handleSetOverride(s, ov)}
+                  onOpenDir={(p) => void handleOpenDir(p)}
+                  onRequestUninstall={(s) => setUninstallTarget(s)}
+                />
+              ))}
             </div>
-          </section>
+          </React.Fragment>
         ))
       )}
 
-      {/* Diagnostics section for malformed SKILL.md files */}
-      {catalog && catalog.diagnostics.length > 0 ? (
-        <div className="dsm-card">
-          <div className="dsm-card-head">
-            <h3 className="dsm-card-title">
-              <AlertTriangle size={14} />
-              {t('skills.diagnostics.title', { count: catalog.diagnostics.length })}
-            </h3>
+      {/* Add Workspace Modal */}
+      <Modal
+        open={showAddWs}
+        onClose={() => setShowAddWs(false)}
+        title={t('skills.scope.addWorkspace')}
+        closeLabel={t('common.cancel')}
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setShowAddWs(false)}>
+              {t('common.cancel')}
+            </Button>
+            <Button
+              variant="primary"
+              disabled={!newWsPath.trim() || busyKey === '__add_ws__'}
+              onClick={() => void handleAddWorkspace()}
+            >
+              {t('skills.scope.addConfirm')}
+            </Button>
+          </>
+        }
+      >
+        <div className="dsm-form">
+          <div className="dsm-field">
+            <label className="dsm-label">{t('skills.scope.pathLabel')}</label>
+            <Input
+              value={newWsPath}
+              placeholder={t('skills.scope.pathPlaceholder')}
+              onChange={(e) => setNewWsPath(e.target.value)}
+            />
           </div>
-          <div className="dsm-card-body">
-            {catalog.diagnostics.map((diag, idx) => (
-              <div key={`${diag.path}-${idx}`} className="dsm-banner dsm-banner-warn">
-                <div>
-                  <div className="dsm-detail-v is-mono">{diag.path}</div>
-                  <div>{diag.message}</div>
-                </div>
-                <span className="dsm-badge dsm-badge-amber">{diag.code}</span>
-              </div>
-            ))}
+          <div className="dsm-field">
+            <label className="dsm-label">{t('skills.scope.titleLabel')}</label>
+            <Input
+              value={newWsTitle}
+              placeholder={t('skills.scope.titlePlaceholder')}
+              onChange={(e) => setNewWsTitle(e.target.value)}
+            />
           </div>
         </div>
+      </Modal>
+
+      {/* Create Skill Modal */}
+      <Modal
+        open={showCreate}
+        onClose={() => setShowCreate(false)}
+        title={t('skills.create.title')}
+        closeLabel={t('common.cancel')}
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setShowCreate(false)}>
+              {t('common.cancel')}
+            </Button>
+            <Button
+              variant="primary"
+              disabled={!createName.trim() || !createDesc.trim() || busyKey === '__create__'}
+              onClick={() => void handleCreateSkill()}
+            >
+              {t('skills.create.submit')}
+            </Button>
+          </>
+        }
+      >
+        <div className="dsm-form">
+          {selectedWorkspace ? (
+            <div className="dsm-field">
+              <label className="dsm-label">{t('skills.create.target')}</label>
+              <SegmentedControl
+                label={t('skills.create.target')}
+                value={createTarget}
+                onChange={(v) => setCreateTarget(v)}
+                options={[
+                  { value: 'workspace', label: t('skills.create.targetWorkspace') },
+                  { value: 'user', label: t('skills.create.targetUser') },
+                ]}
+              />
+            </div>
+          ) : null}
+
+          <div className="dsm-field">
+            <label className="dsm-label">{t('skills.create.name')}</label>
+            <Input
+              value={createName}
+              placeholder="my-review-skill"
+              onChange={(e) => setCreateName(e.target.value)}
+            />
+          </div>
+
+          <div className="dsm-field">
+            <label className="dsm-label">{t('skills.create.description')}</label>
+            <Input
+              value={createDesc}
+              placeholder={t('skills.create.descriptionPlaceholder')}
+              onChange={(e) => setCreateDesc(e.target.value)}
+            />
+          </div>
+
+          <div className="dsm-field">
+            <label className="dsm-label">{t('skills.create.whenToUse')}</label>
+            <Input
+              value={createWhen}
+              placeholder={t('skills.create.whenToUsePlaceholder')}
+              onChange={(e) => setCreateWhen(e.target.value)}
+            />
+          </div>
+
+          <div className="dsm-field">
+            <label className="dsm-label">{t('skills.create.content')}</label>
+            <textarea
+              className="dsm-textarea"
+              value={createBody}
+              placeholder={t('skills.create.contentPlaceholder')}
+              onChange={(e) => setCreateBody(e.target.value)}
+            />
+          </div>
+
+          <div className="dsm-field-row">
+            <span className="dsm-label">{t('skills.create.modelInvocable')}</span>
+            <Switch
+              checked={createModelInvocable}
+              label={t('skills.create.modelInvocable')}
+              onChange={setCreateModelInvocable}
+            />
+          </div>
+
+          <div className="dsm-field-row">
+            <span className="dsm-label">{t('skills.create.userInvocable')}</span>
+            <Switch
+              checked={createUserInvocable}
+              label={t('skills.create.userInvocable')}
+              onChange={setCreateUserInvocable}
+            />
+          </div>
+        </div>
+      </Modal>
+
+      {/* Confirm Uninstall Modal */}
+      <Modal
+        open={uninstallTarget !== null}
+        onClose={() => setUninstallTarget(null)}
+        tone="warning"
+        title={t('skills.uninstall.action')}
+        description={
+          uninstallTarget
+            ? `${uninstallTarget.name} — ${
+                uninstallTarget.isSymlink ? t('skills.uninstall.confirmSymlink') : t('skills.uninstall.confirm')
+              }`
+            : undefined
+        }
+        closeLabel={t('common.cancel')}
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setUninstallTarget(null)}>
+              {t('common.cancel')}
+            </Button>
+            <Button
+              variant="danger"
+              disabled={busyKey === uninstallTarget?.key}
+              onClick={() => void handleUninstall()}
+            >
+              {uninstallTarget?.isSymlink ? t('skills.uninstall.confirmSymlink') : t('skills.uninstall.confirm')}
+            </Button>
+          </>
+        }
+      />
+
+      {toast ? (
+        <Toast key={toast.seq} text={toast.text} tone={toast.tone} onDone={() => setToast(null)} />
       ) : null}
     </div>
   );

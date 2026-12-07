@@ -1,21 +1,30 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Activity,
-  AlertCircle,
-  CheckCircle2,
-  ChevronDown,
-  ChevronRight,
-  FileJson,
-  Loader2,
-  Pencil,
-  Plug,
-  Plus,
-  RefreshCw,
-  RotateCw,
-  Search,
-  Trash2,
-  X,
-} from 'lucide-react';
+  Button,
+  IconCheckCircleOutlineRegular,
+  IconChevronDownOutlineRegular,
+  IconEditOutlineRegular,
+  IconEllipsisOutlineRegular,
+  IconLoadingOutlineRegular,
+  IconPlayOutlineRegular,
+  IconPlusOutlineRegular,
+  IconRefreshOutlineRegular,
+  IconSearchOutlineRegular,
+  IconTrashOutlineRegular,
+  IconUploadOutlineRegular,
+  IconWarningOutlineRegular,
+  Input,
+  Menu,
+  MenuItemButton,
+  Modal,
+  SegmentedControl,
+  StateDot,
+  Switch,
+  Tag,
+  Toast,
+  Tooltip,
+  type StateDotState,
+} from '@deepseek-ai/dsh-client-ui-primitives';
 import type {
   McpCatalogResponse,
   McpFailureKind,
@@ -28,6 +37,12 @@ import { rpc } from './rpc.js';
 
 type Translator = (key: string, params?: Record<string, unknown>) => string;
 type McpFilterTab = 'all' | 'connected' | 'attention' | 'disabled' | 'streamable-http' | 'stdio';
+
+interface ToastNotice {
+  seq: number;
+  text: string;
+  tone?: 'default' | 'success';
+}
 
 interface KvPair {
   key: string;
@@ -130,35 +145,19 @@ function buildPayloadFromForm(form: McpFormState): McpServerUpsertInput {
   };
 }
 
-function statusDotClass(state: McpServerItem['status']['state']): string {
-  switch (state) {
+function serverDotState(server: McpServerItem, probing: boolean): StateDotState {
+  if (probing) return 'ongoing';
+  switch (server.status.state) {
     case 'connected':
-      return 'dsm-dot-green';
+      return 'done';
     case 'connecting':
-      return 'dsm-dot-blue';
     case 'reconnecting':
-    case 'waiting-credentials':
-      return 'dsm-dot-amber';
+      return 'ongoing';
     case 'failed':
-      return 'dsm-dot-red';
-    default:
-      return 'dsm-dot-gray';
-  }
-}
-
-function statusBadgeClass(state: McpServerItem['status']['state']): string {
-  switch (state) {
-    case 'connected':
-      return 'dsm-badge-green';
-    case 'connecting':
-      return 'dsm-badge-blue';
-    case 'reconnecting':
     case 'waiting-credentials':
-      return 'dsm-badge-amber';
-    case 'failed':
-      return 'dsm-badge-red';
+      return 'error';
     default:
-      return 'dsm-badge-neutral';
+      return 'idle';
   }
 }
 
@@ -183,14 +182,16 @@ function failureHintKey(kind: McpFailureKind | undefined): string {
   }
 }
 
-function ProbeResultBanner({ probe, t }: { probe: McpProbeSummary; t: Translator }) {
-  const [showTools, setShowTools] = useState(false);
-
+function ProbeSummaryBlock({ probe, t }: { probe: McpProbeSummary; t: Translator }) {
   return (
-    <div className={`dsm-probe-box ${probe.ok ? 'is-ok' : 'is-fail'}`}>
-      <div className="dsm-probe-head">
-        <span className="dsm-probe-title">
-          {probe.ok ? <CheckCircle2 size={14} /> : <AlertCircle size={14} />}
+    <div className="dsm-drawer">
+      <div className="dsm-drawer-row">
+        <span className={probe.ok ? 'dsm-row-ok' : 'dsm-row-error'}>
+          {probe.ok ? (
+            <IconCheckCircleOutlineRegular size={13} />
+          ) : (
+            <IconWarningOutlineRegular size={13} />
+          )}{' '}
           {probe.ok
             ? t('mcp.probe.okSummary', { ms: probe.durationMs, count: probe.toolNames.length })
             : t('mcp.probe.failSummary', {
@@ -198,33 +199,22 @@ function ProbeResultBanner({ probe, t }: { probe: McpProbeSummary; t: Translator
                 ms: probe.durationMs,
               })}
         </span>
-        <div className="dsm-actions">
-          {probe.serverInfo?.name ? (
-            <span className="dsm-badge dsm-badge-neutral">
-              {probe.serverInfo.name}
-              {probe.serverInfo.version ? ` v${probe.serverInfo.version}` : ''}
-            </span>
-          ) : null}
-          {probe.ok && probe.toolNames.length > 0 ? (
-            <button
-              type="button"
-              className="dsm-btn dsm-btn-xs dsm-btn-ghost"
-              onClick={() => setShowTools((v) => !v)}
-            >
-              {showTools ? t('mcp.probe.hideTools') : t('mcp.probe.showTools', { count: probe.toolNames.length })}
-            </button>
-          ) : null}
-        </div>
+        {probe.serverInfo?.name ? (
+          <span className="dsm-row-meta">
+            {probe.serverInfo.name}
+            {probe.serverInfo.version ? ` v${probe.serverInfo.version}` : ''}
+          </span>
+        ) : null}
       </div>
 
-      {!probe.ok && probe.message ? <div className="dsm-probe-msg">{probe.message}</div> : null}
-      {!probe.ok ? <div className="dsm-probe-hint">{t(failureHintKey(probe.failureKind))}</div> : null}
+      {!probe.ok && probe.message ? <div className="dsm-mono">{probe.message}</div> : null}
+      {!probe.ok ? <div className="dsm-row-meta">{t(failureHintKey(probe.failureKind))}</div> : null}
       {probe.cleanupError ? (
-        <div className="dsm-probe-hint">{t('mcp.probe.cleanupWarn', { error: probe.cleanupError })}</div>
+        <div className="dsm-row-meta">{t('mcp.probe.cleanupWarn', { error: probe.cleanupError })}</div>
       ) : null}
 
-      {probe.ok && showTools && probe.toolNames.length > 0 ? (
-        <div className="dsm-chip-list">
+      {probe.ok && probe.toolNames.length > 0 ? (
+        <div className="dsm-chips">
           {probe.toolNames.map((toolName) => (
             <span key={toolName} className="dsm-chip">
               {toolName}
@@ -237,6 +227,213 @@ function ProbeResultBanner({ probe, t }: { probe: McpProbeSummary; t: Translator
   );
 }
 
+function McpServerRow({
+  server,
+  expanded,
+  busy,
+  probing,
+  t,
+  onToggleExpand,
+  onProbe,
+  onToggleEnabled,
+  onEdit,
+  onRestart,
+  onRequestUninstall,
+}: {
+  server: McpServerItem;
+  expanded: boolean;
+  busy: boolean;
+  probing: boolean;
+  t: Translator;
+  onToggleExpand: () => void;
+  onProbe: () => void;
+  onToggleEnabled: (next: boolean) => void;
+  onEdit: () => void;
+  onRestart: () => void;
+  onRequestUninstall: () => void;
+}) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const dotState = serverDotState(server, probing);
+  const statusLabel = t(`mcp.status.${server.status.state}`);
+  const transportLabel = server.transport === 'streamable-http' ? 'HTTP' : 'Stdio';
+  const liveCount = server.liveTools.length;
+  const hasMenu = server.editable || server.origin === 'managed' || server.removable;
+
+  return (
+    <div className={`dsm-item ${server.enabled ? '' : 'is-muted'}`.trim()}>
+      <div className="dsm-row">
+        <button
+          type="button"
+          className="dsm-row-trigger"
+          aria-expanded={expanded}
+          onClick={onToggleExpand}
+        >
+          <span className="dsm-row-title-line">
+            <StateDot state={dotState} />
+            <span className="dsm-row-title">{server.name}</span>
+            <Tag tone="outline">{transportLabel}</Tag>
+            {server.origin === 'plugin' ? <Tag tone="outline">{t('mcp.origin.plugin')}</Tag> : null}
+            <span className="dsm-row-meta">
+              {statusLabel}
+              {liveCount > 0 ? ` · ${t('mcp.toolCount', { count: liveCount })}` : ''}
+              {server.lastProbe
+                ? server.lastProbe.ok
+                  ? ` · ${server.lastProbe.durationMs}ms`
+                  : ` · ${t('mcp.status.failed')}`
+                : ''}
+            </span>
+          </span>
+
+          <span className="dsm-row-desc dsm-mono">{server.endpoint}</span>
+
+          {server.status.lastError ? <span className="dsm-row-error">{server.status.lastError}</span> : null}
+          {!server.status.lastError && server.lastProbe && !server.lastProbe.ok ? (
+            <span className="dsm-row-error">
+              {server.lastProbe.message || t(failureHintKey(server.lastProbe.failureKind))}
+            </span>
+          ) : null}
+        </button>
+
+        <div className="dsm-row-controls">
+          <Tooltip label={t('mcp.probe.test')} side="bottom" portal>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={probing || busy}
+              icon={
+                probing ? (
+                  <IconLoadingOutlineRegular size={14} className="dsm-spin" />
+                ) : (
+                  <IconPlayOutlineRegular size={14} />
+                )
+              }
+              onClick={onProbe}
+            >
+              {t('mcp.probe.test')}
+            </Button>
+          </Tooltip>
+
+          <Switch
+            checked={server.enabled}
+            disabled={busy || !server.toggleable}
+            label={server.name}
+            onChange={onToggleEnabled}
+          />
+
+          {hasMenu ? (
+            <Menu
+              open={menuOpen}
+              onClose={() => setMenuOpen(false)}
+              portal
+              align="end"
+              anchor={
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={busy}
+                  aria-label={server.name}
+                  aria-haspopup="menu"
+                  aria-expanded={menuOpen}
+                  icon={<IconEllipsisOutlineRegular size={15} />}
+                  onClick={() => setMenuOpen((v) => !v)}
+                />
+              }
+            >
+              {server.editable ? (
+                <MenuItemButton
+                  icon={<IconEditOutlineRegular size={14} />}
+                  onSelect={() => {
+                    setMenuOpen(false);
+                    onEdit();
+                  }}
+                >
+                  {t('common.edit')}
+                </MenuItemButton>
+              ) : null}
+
+              {server.origin === 'managed' && server.enabled ? (
+                <MenuItemButton
+                  icon={<IconRefreshOutlineRegular size={14} />}
+                  onSelect={() => {
+                    setMenuOpen(false);
+                    onRestart();
+                  }}
+                >
+                  {t('mcp.restart')}
+                </MenuItemButton>
+              ) : null}
+
+              {server.removable ? (
+                <MenuItemButton
+                  danger
+                  icon={<IconTrashOutlineRegular size={14} />}
+                  onSelect={() => {
+                    setMenuOpen(false);
+                    onRequestUninstall();
+                  }}
+                >
+                  {t('mcp.uninstall.action')}
+                </MenuItemButton>
+              ) : null}
+            </Menu>
+          ) : null}
+        </div>
+      </div>
+
+      {expanded ? (
+        <>
+          {server.lastProbe ? <ProbeSummaryBlock probe={server.lastProbe} t={t} /> : null}
+          <div className="dsm-drawer">
+            <div className="dsm-drawer-row">
+              <span>{t('mcp.detail.namespace')}</span>
+              <span className="dsm-mono">{`mcp__${server.name}__*`}</span>
+            </div>
+            <div className="dsm-drawer-row">
+              <span>{t('mcp.form.url')}</span>
+              <span className="dsm-mono">{server.endpoint}</span>
+            </div>
+            {server.cwd ? (
+              <div className="dsm-drawer-row">
+                <span>{t('mcp.form.cwd')}</span>
+                <span className="dsm-mono">{server.cwd}</span>
+              </div>
+            ) : null}
+            {Object.keys(server.headers).length > 0 ? (
+              <div className="dsm-drawer-row">
+                <span>{t('mcp.form.headers')}</span>
+                <span className="dsm-mono">
+                  {Object.entries(server.headers)
+                    .map(([k, v]) => `${k}: ${v}`)
+                    .join(' · ')}
+                </span>
+              </div>
+            ) : null}
+            {Object.keys(server.env).length > 0 ? (
+              <div className="dsm-drawer-row">
+                <span>{t('mcp.form.env')}</span>
+                <span className="dsm-mono">
+                  {Object.entries(server.env)
+                    .map(([k, v]) => `${k}=${v}`)
+                    .join(' · ')}
+                </span>
+              </div>
+            ) : null}
+            {server.liveTools.length > 0 ? (
+              <div className="dsm-chips">
+                {server.liveTools.map((tool) => (
+                  <span key={tool} className="dsm-chip">
+                    {tool}
+                  </span>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
 export function McpSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
   const [catalog, setCatalog] = useState<McpCatalogResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -244,23 +441,29 @@ export function McpSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
   const [probingIds, setProbingIds] = useState<Record<string, boolean>>({});
   const [probingAll, setProbingAll] = useState(false);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [toast, setToast] = useState<ToastNotice | null>(null);
 
   const [query, setQuery] = useState('');
   const [filterTab, setFilterTab] = useState<McpFilterTab>('all');
+  const [filterMenuOpen, setFilterMenuOpen] = useState(false);
+  const [addMenuOpen, setAddMenuOpen] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [confirmUninstallId, setConfirmUninstallId] = useState<string | null>(null);
+  const [uninstallTarget, setUninstallTarget] = useState<McpServerItem | null>(null);
 
-  // Add/Edit form state
+  // Add/Edit modal
   const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState<McpFormState>(emptyForm);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [draftProbe, setDraftProbe] = useState<McpProbeSummary | null>(null);
   const [draftProbing, setDraftProbing] = useState(false);
 
-  // JSON Import state
+  // JSON import modal
   const [importOpen, setImportOpen] = useState(false);
   const [importJson, setImportJson] = useState('');
+
+  const pushToast = useCallback((text: string, tone: 'default' | 'success' = 'success') => {
+    setToast({ seq: Date.now(), text, tone });
+  }, []);
 
   const loadCatalog = useCallback(
     async (signal?: AbortSignal) => {
@@ -289,7 +492,6 @@ export function McpSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
     async (server: McpServerItem, enabled: boolean) => {
       setBusyId(server.id);
       setError('');
-      setNotice('');
       try {
         const next = await rpc<McpCatalogResponse>(ctx, 'toggleMcp', { id: server.id, enabled });
         setCatalog(next);
@@ -302,41 +504,39 @@ export function McpSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
     [ctx, t],
   );
 
-  const handleUninstall = useCallback(
-    async (server: McpServerItem) => {
-      setBusyId(server.id);
-      setError('');
-      setNotice('');
-      try {
-        const next = await rpc<McpCatalogResponse>(ctx, 'uninstallMcp', { id: server.id });
-        setCatalog(next);
-        setConfirmUninstallId(null);
-        setNotice(t('mcp.uninstall.done', { name: server.name }));
-      } catch (cause) {
-        setError(cause instanceof Error ? cause.message : t('errors.uninstall'));
-      } finally {
-        setBusyId(null);
-      }
-    },
-    [ctx, t],
-  );
+  const handleUninstall = useCallback(async () => {
+    if (!uninstallTarget) return;
+    const server = uninstallTarget;
+    setBusyId(server.id);
+    setError('');
+    try {
+      const next = await rpc<McpCatalogResponse>(ctx, 'uninstallMcp', { id: server.id });
+      setCatalog(next);
+      setUninstallTarget(null);
+      if (expandedId === server.id) setExpandedId(null);
+      pushToast(t('mcp.uninstall.done', { name: server.name }));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t('errors.uninstall'));
+    } finally {
+      setBusyId(null);
+    }
+  }, [ctx, expandedId, pushToast, t, uninstallTarget]);
 
   const handleRestart = useCallback(
     async (server: McpServerItem) => {
       setBusyId(server.id);
       setError('');
-      setNotice('');
       try {
         const next = await rpc<McpCatalogResponse>(ctx, 'restartMcp', { id: server.id });
         setCatalog(next);
-        setNotice(t('mcp.restarted', { name: server.name }));
+        pushToast(t('mcp.restarted', { name: server.name }));
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : t('errors.save'));
       } finally {
         setBusyId(null);
       }
     },
-    [ctx, t],
+    [ctx, pushToast, t],
   );
 
   const handleProbeOne = useCallback(
@@ -357,6 +557,15 @@ export function McpSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
             ),
           };
         });
+        setExpandedId(server.id);
+        if (res.probe.ok) {
+          pushToast(
+            t('mcp.probe.okSummary', {
+              ms: res.probe.durationMs,
+              count: res.probe.toolNames.length,
+            }),
+          );
+        }
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : t('errors.probe'));
       } finally {
@@ -367,13 +576,12 @@ export function McpSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
         });
       }
     },
-    [ctx, t],
+    [ctx, pushToast, t],
   );
 
   const handleProbeAll = useCallback(async () => {
     setProbingAll(true);
     setError('');
-    setNotice('');
     try {
       const res = await rpc<{ results: Record<string, McpProbeSummary>; catalog: McpCatalogResponse }>(
         ctx,
@@ -383,13 +591,13 @@ export function McpSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
       setCatalog(res.catalog);
       const values = Object.values(res.results);
       const okCount = values.filter((r) => r.ok).length;
-      setNotice(t('mcp.probe.allDone', { ok: okCount, total: values.length }));
+      pushToast(t('mcp.probe.allDone', { ok: okCount, total: values.length }));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t('errors.probe'));
     } finally {
       setProbingAll(false);
     }
-  }, [ctx, t]);
+  }, [ctx, pushToast, t]);
 
   const handleProbeDraft = useCallback(async () => {
     setDraftProbing(true);
@@ -412,26 +620,24 @@ export function McpSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
   const handleSaveForm = useCallback(async () => {
     setBusyId('__save_form__');
     setError('');
-    setNotice('');
     try {
       const payload = buildPayloadFromForm(form);
       const next = await rpc<McpCatalogResponse>(ctx, 'upsertMcp', payload as unknown as Record<string, unknown>);
       setCatalog(next);
       setFormOpen(false);
       setDraftProbe(null);
-      setNotice(t('mcp.form.saved', { name: payload.name }));
+      pushToast(t('mcp.form.saved', { name: payload.name }));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t('errors.save'));
     } finally {
       setBusyId(null);
     }
-  }, [ctx, form, t]);
+  }, [ctx, form, pushToast, t]);
 
   const handleImportJson = useCallback(async () => {
     if (!importJson.trim()) return;
     setBusyId('__import__');
     setError('');
-    setNotice('');
     try {
       const res = await rpc<{
         imported: string[];
@@ -443,7 +649,7 @@ export function McpSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
         setError(res.errors.map((e) => `${e.name}: ${e.message}`).join(' · '));
       }
       if (res.imported.length > 0) {
-        setNotice(t('mcp.import.done', { count: res.imported.length }));
+        pushToast(t('mcp.import.done', { count: res.imported.length }));
         setImportJson('');
         setImportOpen(false);
       }
@@ -452,7 +658,7 @@ export function McpSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
     } finally {
       setBusyId(null);
     }
-  }, [ctx, importJson, t]);
+  }, [ctx, importJson, pushToast, t]);
 
   const filteredServers = useMemo(() => {
     const list = catalog?.servers ?? [];
@@ -479,711 +685,515 @@ export function McpSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
     });
   }, [catalog?.servers, filterTab, query]);
 
+  const filterLabel = t(`mcp.filter.${filterTab}`);
   const summary = catalog?.summary;
 
   return (
-    <div className="dsm dsm-page" data-testid="dsh-skill-manager-mcp">
-      <div className="dsm-header">
-        <div className="dsm-header-text">
-          <h2 className="dsm-title">{t('mcp.title')}</h2>
-          <p className="dsm-subtitle">{t('mcp.subtitle')}</p>
+    <div className="dsm" data-testid="dsh-skill-manager-mcp">
+      {/* Row 1: Quiet connectivity summary + Probe All action */}
+      <div className="dsm-row">
+        <div className="dsm-row-text">
+          <div className="dsm-row-title">{t('mcp.probe.testAll')}</div>
+          <div className="dsm-row-desc">
+            {summary
+              ? `${summary.connected}/${summary.total} ${t('mcp.stats.connected')} · ${summary.totalTools} ${t('mcp.stats.tools')}`
+              : t('mcp.subtitle')}
+          </div>
         </div>
-        <div className="dsm-actions">
-          <button
-            type="button"
-            className="dsm-btn dsm-btn-sm"
-            disabled={probingAll || (catalog?.servers.length ?? 0) === 0}
+        <div className="dsm-row-controls">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={probingAll || loading || (catalog?.servers.length ?? 0) === 0}
+            icon={
+              probingAll ? (
+                <IconLoadingOutlineRegular size={14} className="dsm-spin" />
+              ) : (
+                <IconPlayOutlineRegular size={14} />
+              )
+            }
             onClick={() => void handleProbeAll()}
           >
-            {probingAll ? <Loader2 size={14} className="dsm-spin" /> : <Activity size={14} />}
-            {t('mcp.probe.testAll')}
-          </button>
-          {catalog?.capabilities.canMutateManaged ? (
-            <>
+            {probingAll ? t('common.loading') : t('mcp.probe.testAll')}
+          </Button>
+        </div>
+      </div>
+
+      {/* Row 2: Search, filter selector pill, refresh, and Add/Import menu */}
+      <div className="dsm-toolbar">
+        <div className="dsm-toolbar-left">
+          <Input
+            type="search"
+            className="dsm-search"
+            icon={<IconSearchOutlineRegular size={14} />}
+            placeholder={t('mcp.searchPlaceholder')}
+            aria-label={t('mcp.searchPlaceholder')}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+
+          <Menu
+            open={filterMenuOpen}
+            onClose={() => setFilterMenuOpen(false)}
+            portal
+            align="start"
+            selectedId={filterTab}
+            items={[
+              { id: 'all', label: t('mcp.filter.all') },
+              { id: 'connected', label: t('mcp.filter.connected') },
+              { id: 'attention', label: t('mcp.filter.attention') },
+              { id: 'disabled', label: t('mcp.filter.disabled') },
+              { id: 'streamable-http', label: 'HTTP' },
+              { id: 'stdio', label: 'Stdio' },
+            ]}
+            onSelect={(id) => {
+              setFilterMenuOpen(false);
+              setFilterTab(id as McpFilterTab);
+            }}
+            anchor={
               <button
                 type="button"
-                className="dsm-btn dsm-btn-sm"
-                onClick={() => {
-                  setImportOpen((v) => !v);
-                  setFormOpen(false);
-                }}
+                className="dsm-selector is-compact"
+                aria-haspopup="menu"
+                aria-expanded={filterMenuOpen}
+                onClick={() => setFilterMenuOpen((v) => !v)}
               >
-                <FileJson size={14} />
-                {t('mcp.import.open')}
+                <span className="dsm-selector-label">{filterLabel}</span>
+                <IconChevronDownOutlineRegular size={13} aria-hidden="true" />
               </button>
-              <button
-                type="button"
-                className="dsm-btn dsm-btn-sm dsm-btn-primary"
-                onClick={() => {
-                  setForm(emptyForm());
-                  setDraftProbe(null);
-                  setShowAdvanced(false);
-                  setImportOpen(false);
-                  setFormOpen(true);
-                }}
+            }
+          />
+        </div>
+
+        <div className="dsm-toolbar-right">
+          <Tooltip label={t('common.refresh')} side="bottom" portal>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={loading}
+              aria-label={t('common.refresh')}
+              icon={
+                loading ? (
+                  <IconLoadingOutlineRegular size={14} className="dsm-spin" />
+                ) : (
+                  <IconRefreshOutlineRegular size={14} />
+                )
+              }
+              onClick={() => {
+                setLoading(true);
+                void loadCatalog();
+              }}
+            />
+          </Tooltip>
+
+          <Menu
+            open={addMenuOpen}
+            onClose={() => setAddMenuOpen(false)}
+            portal
+            align="end"
+            anchor={
+              <Button
+                variant="outline"
+                size="sm"
+                aria-haspopup="menu"
+                aria-expanded={addMenuOpen}
+                icon={<IconPlusOutlineRegular size={14} />}
+                onClick={() => setAddMenuOpen((v) => !v)}
               >
-                <Plus size={14} />
                 {t('mcp.form.addOpen')}
-              </button>
-            </>
-          ) : null}
-          <button
-            type="button"
-            className="dsm-btn dsm-btn-sm dsm-btn-icon"
-            title={t('common.refresh')}
-            aria-label={t('common.refresh')}
-            disabled={loading}
-            onClick={() => void loadCatalog()}
+              </Button>
+            }
           >
-            <RefreshCw size={14} className={loading ? 'dsm-spin' : undefined} />
-          </button>
+            <MenuItemButton
+              icon={<IconPlusOutlineRegular size={14} />}
+              onSelect={() => {
+                setAddMenuOpen(false);
+                setForm(emptyForm());
+                setDraftProbe(null);
+                setShowAdvanced(false);
+                setFormOpen(true);
+              }}
+            >
+              {t('mcp.form.addOpen')}
+            </MenuItemButton>
+            <MenuItemButton
+              icon={<IconUploadOutlineRegular size={14} />}
+              onSelect={() => {
+                setAddMenuOpen(false);
+                setImportOpen(true);
+              }}
+            >
+              {t('mcp.import.open')}
+            </MenuItemButton>
+          </Menu>
         </div>
       </div>
 
       {error ? (
-        <div className="dsm-banner dsm-banner-error">
+        <div className="dsm-inline-alert" role="alert">
+          <IconWarningOutlineRegular size={14} />
           <span>{error}</span>
-          <button type="button" className="dsm-btn dsm-btn-xs dsm-btn-ghost" onClick={() => setError('')}>
-            <X size={13} />
-          </button>
         </div>
       ) : null}
 
-      {notice ? (
-        <div className="dsm-banner dsm-banner-success">
-          <span>{notice}</span>
-          <button type="button" className="dsm-btn dsm-btn-xs dsm-btn-ghost" onClick={() => setNotice('')}>
-            <X size={13} />
-          </button>
-        </div>
-      ) : null}
-
-      {/* Summary metrics */}
-      <div className="dsm-stats">
-        <div className="dsm-stat">
-          <span className="dsm-stat-val">{summary?.total ?? 0}</span>
-          <span className="dsm-stat-label">{t('mcp.stats.total')}</span>
-        </div>
-        <div className="dsm-stat">
-          <span className="dsm-stat-val is-ok">{summary?.connected ?? 0}</span>
-          <span className="dsm-stat-label">{t('mcp.stats.connected')}</span>
-        </div>
-        <div className="dsm-stat">
-          <span className="dsm-stat-val is-accent">{summary?.totalTools ?? 0}</span>
-          <span className="dsm-stat-label">{t('mcp.stats.tools')}</span>
-        </div>
-        <div className="dsm-stat">
-          <span className={`dsm-stat-val ${(summary?.attention ?? 0) > 0 ? 'is-danger' : ''}`.trim()}>
-            {summary?.attention ?? 0}
-          </span>
-          <span className="dsm-stat-label">{t('mcp.stats.attention')}</span>
-        </div>
-      </div>
-
-      {/* Import JSON drawer */}
-      {importOpen ? (
-        <div className="dsm-card">
-          <div className="dsm-card-head">
-            <h3 className="dsm-card-title">
-              <FileJson size={15} />
-              {t('mcp.import.title')}
-            </h3>
-            <button type="button" className="dsm-btn dsm-btn-xs dsm-btn-ghost" onClick={() => setImportOpen(false)}>
-              <X size={14} />
-            </button>
-          </div>
-          <div className="dsm-card-body">
-            <textarea
-              className="dsm-textarea is-mono"
-              value={importJson}
-              placeholder={'{\n  "mcpServers": {\n    "my-server": {\n      "url": "http://127.0.0.1:8080/mcp"\n    }\n  }\n}'}
-              onChange={(e) => setImportJson(e.target.value)}
+      {/* Flat hairline-separated MCP server rows */}
+      {loading && !catalog ? (
+        <div className="dsm-empty">{t('common.loading')}</div>
+      ) : filteredServers.length === 0 ? (
+        <div className="dsm-empty">{t('mcp.empty')}</div>
+      ) : (
+        <div className="dsm-list">
+          {filteredServers.map((server) => (
+            <McpServerRow
+              key={server.id}
+              server={server}
+              expanded={expandedId === server.id}
+              busy={busyId === server.id}
+              probing={Boolean(probingIds[server.id])}
+              t={t}
+              onToggleExpand={() => setExpandedId((prev) => (prev === server.id ? null : server.id))}
+              onProbe={() => void handleProbeOne(server)}
+              onToggleEnabled={(next) => void handleToggle(server, next)}
+              onEdit={() => {
+                setForm(formFromServer(server));
+                setDraftProbe(null);
+                setShowAdvanced(false);
+                setFormOpen(true);
+              }}
+              onRestart={() => void handleRestart(server)}
+              onRequestUninstall={() => setUninstallTarget(server)}
             />
-            <div className="dsm-form-foot">
-              <span className="dsm-detail-k">{t('mcp.import.hint')}</span>
-              <div className="dsm-actions">
-                <button type="button" className="dsm-btn dsm-btn-sm" onClick={() => setImportOpen(false)}>
-                  {t('common.cancel')}
-                </button>
-                <button
-                  type="button"
-                  className="dsm-btn dsm-btn-sm dsm-btn-primary"
-                  disabled={!importJson.trim() || busyId === '__import__'}
-                  onClick={() => void handleImportJson()}
-                >
-                  {busyId === '__import__' ? <Loader2 size={13} className="dsm-spin" /> : null}
-                  {t('mcp.import.submit')}
-                </button>
-              </div>
-            </div>
-          </div>
+          ))}
         </div>
-      ) : null}
+      )}
 
-      {/* Add / Edit MCP Server Form */}
-      {formOpen ? (
-        <div className="dsm-card">
-          <div className="dsm-card-head">
-            <h3 className="dsm-card-title">
-              <Plug size={15} />
-              {form.editing ? t('mcp.form.editTitle', { name: form.name }) : t('mcp.form.addTitle')}
-            </h3>
-            <button type="button" className="dsm-btn dsm-btn-xs dsm-btn-ghost" onClick={() => setFormOpen(false)}>
-              <X size={14} />
-            </button>
+      {/* Add / Edit MCP Modal */}
+      <Modal
+        open={formOpen}
+        onClose={() => setFormOpen(false)}
+        title={form.editing ? t('mcp.form.editTitle', { name: form.name }) : t('mcp.form.addTitle')}
+        closeLabel={t('common.cancel')}
+        footer={
+          <>
+            <Button
+              variant="ghost"
+              disabled={draftProbing || !form.name.trim()}
+              icon={
+                draftProbing ? (
+                  <IconLoadingOutlineRegular size={14} className="dsm-spin" />
+                ) : (
+                  <IconPlayOutlineRegular size={14} />
+                )
+              }
+              onClick={() => void handleProbeDraft()}
+            >
+              {draftProbing ? t('common.loading') : t('mcp.probe.testDraft')}
+            </Button>
+            <Button variant="outline" onClick={() => setFormOpen(false)}>
+              {t('common.cancel')}
+            </Button>
+            <Button
+              variant="primary"
+              disabled={
+                busyId === '__save_form__' ||
+                !form.name.trim() ||
+                (form.transport === 'streamable-http' ? !form.url.trim() : !form.command.trim())
+              }
+              onClick={() => void handleSaveForm()}
+            >
+              {t('common.save')}
+            </Button>
+          </>
+        }
+      >
+        <div className="dsm-form">
+          <div className="dsm-field">
+            <label className="dsm-label">{t('mcp.form.transport')}</label>
+            <SegmentedControl
+              label={t('mcp.form.transport')}
+              value={form.transport}
+              onChange={(v) => setForm((f) => ({ ...f, transport: v }))}
+              options={[
+                { value: 'streamable-http', label: 'Streamable HTTP' },
+                { value: 'stdio', label: 'Stdio' },
+              ]}
+            />
           </div>
-          <div className="dsm-card-body">
-            <div className="dsm-form-grid">
+
+          <div className="dsm-field">
+            <label className="dsm-label">{t('mcp.form.name')}</label>
+            <Input
+              value={form.name}
+              disabled={form.editing}
+              placeholder="github"
+              onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+            />
+          </div>
+
+          {form.transport === 'streamable-http' ? (
+            <>
               <div className="dsm-field">
-                <label className="dsm-field-label">{t('mcp.form.name')}</label>
-                <input
-                  type="text"
-                  className="dsm-input"
-                  value={form.name}
-                  disabled={form.editing}
-                  placeholder="my-mcp-server"
-                  onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))}
+                <label className="dsm-label">{t('mcp.form.url')}</label>
+                <Input
+                  value={form.url}
+                  placeholder="https://example.com/mcp"
+                  onChange={(e) => setForm((f) => ({ ...f, url: e.target.value }))}
                 />
               </div>
 
               <div className="dsm-field">
-                <label className="dsm-field-label">{t('mcp.form.transport')}</label>
-                <div className="dsm-seg">
-                  <button
-                    type="button"
-                    className={`dsm-seg-btn ${form.transport === 'streamable-http' ? 'is-active' : ''}`.trim()}
-                    onClick={() => setForm((prev) => ({ ...prev, transport: 'streamable-http' }))}
+                <div className="dsm-drawer-row">
+                  <label className="dsm-label">{t('mcp.form.headers')}</label>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    icon={<IconPlusOutlineRegular size={13} />}
+                    onClick={() => setForm((f) => ({ ...f, headers: [...f.headers, { key: '', value: '' }] }))}
                   >
-                    Streamable HTTP
-                  </button>
-                  <button
-                    type="button"
-                    className={`dsm-seg-btn ${form.transport === 'stdio' ? 'is-active' : ''}`.trim()}
-                    onClick={() => setForm((prev) => ({ ...prev, transport: 'stdio' }))}
-                  >
-                    Stdio
-                  </button>
+                    {t('mcp.form.addRow')}
+                  </Button>
                 </div>
-              </div>
-
-              {form.transport === 'streamable-http' ? (
-                <>
-                  <div className="dsm-field is-wide">
-                    <label className="dsm-field-label">{t('mcp.form.url')}</label>
-                    <input
-                      type="text"
-                      className="dsm-input"
-                      value={form.url}
-                      placeholder="http://127.0.0.1:3000/mcp"
-                      onChange={(e) => setForm((prev) => ({ ...prev, url: e.target.value }))}
-                    />
-                  </div>
-                  <div className="dsm-field is-wide">
-                    <div className="dsm-header">
-                      <label className="dsm-field-label">{t('mcp.form.headers')}</label>
-                      <button
-                        type="button"
-                        className="dsm-btn dsm-btn-xs"
-                        onClick={() =>
-                          setForm((prev) => ({ ...prev, headers: [...prev.headers, { key: '', value: '' }] }))
-                        }
-                      >
-                        <Plus size={12} />
-                        {t('mcp.form.addRow')}
-                      </button>
-                    </div>
-                    <div className="dsm-kv-list">
-                      {form.headers.map((row, index) => (
-                        <div key={index} className="dsm-kv-row">
-                          <input
-                            type="text"
-                            className="dsm-input"
-                            value={row.key}
-                            placeholder="Authorization"
-                            onChange={(e) =>
-                              setForm((prev) => ({
-                                ...prev,
-                                headers: prev.headers.map((h, i) => (i === index ? { ...h, key: e.target.value } : h)),
-                              }))
-                            }
-                          />
-                          <input
-                            type="text"
-                            className="dsm-input"
-                            value={row.value}
-                            placeholder="Bearer ${credential:MY_TOKEN}"
-                            onChange={(e) =>
-                              setForm((prev) => ({
-                                ...prev,
-                                headers: prev.headers.map((h, i) => (i === index ? { ...h, value: e.target.value } : h)),
-                              }))
-                            }
-                          />
-                          <button
-                            type="button"
-                            className="dsm-btn dsm-btn-xs dsm-btn-ghost"
-                            onClick={() =>
-                              setForm((prev) => ({ ...prev, headers: prev.headers.filter((_, i) => i !== index) }))
-                            }
-                          >
-                            <X size={13} />
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div className="dsm-field">
-                    <label className="dsm-field-label">{t('mcp.form.command')}</label>
-                    <input
-                      type="text"
-                      className="dsm-input"
-                      value={form.command}
-                      placeholder="npx"
-                      onChange={(e) => setForm((prev) => ({ ...prev, command: e.target.value }))}
-                    />
-                  </div>
-                  <div className="dsm-field">
-                    <label className="dsm-field-label">{t('mcp.form.args')}</label>
-                    <input
-                      type="text"
-                      className="dsm-input"
-                      value={form.argsText}
-                      placeholder="-y @modelcontextprotocol/server-filesystem ."
-                      onChange={(e) => setForm((prev) => ({ ...prev, argsText: e.target.value }))}
-                    />
-                  </div>
-                  <div className="dsm-field is-wide">
-                    <label className="dsm-field-label">{t('mcp.form.cwd')}</label>
-                    <input
-                      type="text"
-                      className="dsm-input"
-                      value={form.cwd}
-                      placeholder={t('mcp.form.cwdPlaceholder')}
-                      onChange={(e) => setForm((prev) => ({ ...prev, cwd: e.target.value }))}
-                    />
-                  </div>
-                  <div className="dsm-field is-wide">
-                    <div className="dsm-header">
-                      <label className="dsm-field-label">{t('mcp.form.env')}</label>
-                      <button
-                        type="button"
-                        className="dsm-btn dsm-btn-xs"
-                        onClick={() => setForm((prev) => ({ ...prev, env: [...prev.env, { key: '', value: '' }] }))}
-                      >
-                        <Plus size={12} />
-                        {t('mcp.form.addRow')}
-                      </button>
-                    </div>
-                    <div className="dsm-kv-list">
-                      {form.env.map((row, index) => (
-                        <div key={index} className="dsm-kv-row">
-                          <input
-                            type="text"
-                            className="dsm-input"
-                            value={row.key}
-                            placeholder="API_KEY"
-                            onChange={(e) =>
-                              setForm((prev) => ({
-                                ...prev,
-                                env: prev.env.map((h, i) => (i === index ? { ...h, key: e.target.value } : h)),
-                              }))
-                            }
-                          />
-                          <input
-                            type="text"
-                            className="dsm-input"
-                            value={row.value}
-                            placeholder="${credential:API_KEY}"
-                            onChange={(e) =>
-                              setForm((prev) => ({
-                                ...prev,
-                                env: prev.env.map((h, i) => (i === index ? { ...h, value: e.target.value } : h)),
-                              }))
-                            }
-                          />
-                          <button
-                            type="button"
-                            className="dsm-btn dsm-btn-xs dsm-btn-ghost"
-                            onClick={() =>
-                              setForm((prev) => ({ ...prev, env: prev.env.filter((_, i) => i !== index) }))
-                            }
-                          >
-                            <X size={13} />
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </>
-              )}
-
-              <div className="dsm-field is-wide">
-                <button
-                  type="button"
-                  className="dsm-btn dsm-btn-xs dsm-btn-ghost"
-                  style={{ alignSelf: 'flex-start' }}
-                  onClick={() => setShowAdvanced((v) => !v)}
-                >
-                  {showAdvanced ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-                  {t('mcp.form.advanced')}
-                </button>
-              </div>
-
-              {showAdvanced ? (
-                <>
-                  <div className="dsm-field">
-                    <label className="dsm-field-label">{t('mcp.form.startupTimeout')}</label>
-                    <input
-                      type="number"
-                      className="dsm-input"
-                      value={form.startupTimeoutMs}
-                      min={1000}
-                      max={300000}
-                      onChange={(e) =>
-                        setForm((prev) => ({ ...prev, startupTimeoutMs: Number(e.target.value) || 30000 }))
-                      }
-                    />
-                  </div>
-                  <div className="dsm-field">
-                    <label className="dsm-field-label">{t('mcp.form.toolTimeout')}</label>
-                    <input
-                      type="number"
-                      className="dsm-input"
-                      value={form.toolCallTimeoutMs}
-                      placeholder="60000"
-                      min={1000}
-                      max={600000}
-                      onChange={(e) => setForm((prev) => ({ ...prev, toolCallTimeoutMs: e.target.value }))}
-                    />
-                  </div>
-                  <div className="dsm-field is-wide">
-                    <div className="dsm-check-row">
-                      <label className="dsm-check">
-                        <input
-                          type="checkbox"
-                          checked={form.reconnectEnabled}
-                          onChange={(e) => setForm((prev) => ({ ...prev, reconnectEnabled: e.target.checked }))}
+                {form.headers.length > 0 ? (
+                  <div className="dsm-kv-list">
+                    {form.headers.map((pair, idx) => (
+                      <div key={idx} className="dsm-kv-row">
+                        <Input
+                          value={pair.key}
+                          placeholder="Authorization"
+                          onChange={(e) =>
+                            setForm((f) => ({
+                              ...f,
+                              headers: f.headers.map((r, i) => (i === idx ? { ...r, key: e.target.value } : r)),
+                            }))
+                          }
                         />
-                        {t('mcp.form.reconnect')}
-                      </label>
-                      <label className="dsm-check">
-                        <input
-                          type="checkbox"
-                          checked={form.enabled}
-                          onChange={(e) => setForm((prev) => ({ ...prev, enabled: e.target.checked }))}
+                        <Input
+                          value={pair.value}
+                          placeholder="Bearer ${TOKEN}"
+                          onChange={(e) =>
+                            setForm((f) => ({
+                              ...f,
+                              headers: f.headers.map((r, i) => (i === idx ? { ...r, value: e.target.value } : r)),
+                            }))
+                          }
                         />
-                        {t('mcp.form.enableNow')}
-                      </label>
-                    </div>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          aria-label={t('common.cancel')}
+                          icon={<IconTrashOutlineRegular size={13} />}
+                          onClick={() =>
+                            setForm((f) => ({
+                              ...f,
+                              headers: f.headers.filter((_, i) => i !== idx),
+                            }))
+                          }
+                        />
+                      </div>
+                    ))}
                   </div>
-                </>
-              ) : null}
-            </div>
-
-            {draftProbe ? <ProbeResultBanner probe={draftProbe} t={t} /> : null}
-
-            <div className="dsm-form-foot">
-              <button
-                type="button"
-                className="dsm-btn dsm-btn-sm"
-                disabled={draftProbing || !form.name.trim()}
-                onClick={() => void handleProbeDraft()}
-              >
-                {draftProbing ? <Loader2 size={13} className="dsm-spin" /> : <Activity size={13} />}
-                {t('mcp.probe.testDraft')}
-              </button>
-              <div className="dsm-actions">
-                <button type="button" className="dsm-btn dsm-btn-sm" onClick={() => setFormOpen(false)}>
-                  {t('common.cancel')}
-                </button>
-                <button
-                  type="button"
-                  className="dsm-btn dsm-btn-sm dsm-btn-primary"
-                  disabled={!form.name.trim() || busyId === '__save_form__'}
-                  onClick={() => void handleSaveForm()}
-                >
-                  {busyId === '__save_form__' ? <Loader2 size={13} className="dsm-spin" /> : null}
-                  {t('common.save')}
-                </button>
+                ) : null}
               </div>
-            </div>
-          </div>
-        </div>
-      ) : null}
+            </>
+          ) : (
+            <>
+              <div className="dsm-field">
+                <label className="dsm-label">{t('mcp.form.command')}</label>
+                <Input
+                  value={form.command}
+                  placeholder="npx"
+                  onChange={(e) => setForm((f) => ({ ...f, command: e.target.value }))}
+                />
+              </div>
+              <div className="dsm-field">
+                <label className="dsm-label">{t('mcp.form.args')}</label>
+                <Input
+                  value={form.argsText}
+                  placeholder="-y @modelcontextprotocol/server-github"
+                  onChange={(e) => setForm((f) => ({ ...f, argsText: e.target.value }))}
+                />
+              </div>
+              <div className="dsm-field">
+                <label className="dsm-label">{t('mcp.form.cwd')}</label>
+                <Input
+                  value={form.cwd}
+                  placeholder={t('mcp.form.cwdPlaceholder')}
+                  onChange={(e) => setForm((f) => ({ ...f, cwd: e.target.value }))}
+                />
+              </div>
+              <div className="dsm-field">
+                <div className="dsm-drawer-row">
+                  <label className="dsm-label">{t('mcp.form.env')}</label>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    icon={<IconPlusOutlineRegular size={13} />}
+                    onClick={() => setForm((f) => ({ ...f, env: [...f.env, { key: '', value: '' }] }))}
+                  >
+                    {t('mcp.form.addRow')}
+                  </Button>
+                </div>
+                {form.env.length > 0 ? (
+                  <div className="dsm-kv-list">
+                    {form.env.map((pair, idx) => (
+                      <div key={idx} className="dsm-kv-row">
+                        <Input
+                          value={pair.key}
+                          placeholder="GITHUB_TOKEN"
+                          onChange={(e) =>
+                            setForm((f) => ({
+                              ...f,
+                              env: f.env.map((r, i) => (i === idx ? { ...r, key: e.target.value } : r)),
+                            }))
+                          }
+                        />
+                        <Input
+                          value={pair.value}
+                          placeholder="ghp_..."
+                          onChange={(e) =>
+                            setForm((f) => ({
+                              ...f,
+                              env: f.env.map((r, i) => (i === idx ? { ...r, value: e.target.value } : r)),
+                            }))
+                          }
+                        />
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          aria-label={t('common.cancel')}
+                          icon={<IconTrashOutlineRegular size={13} />}
+                          onClick={() =>
+                            setForm((f) => ({
+                              ...f,
+                              env: f.env.filter((_, i) => i !== idx),
+                            }))
+                          }
+                        />
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            </>
+          )}
 
-      {/* Search & filter bar */}
-      <div className="dsm-toolbar">
-        <div className="dsm-search-row">
-          <div className="dsm-input-wrap">
-            <span className="dsm-input-icon" aria-hidden="true">
-              <Search size={14} />
-            </span>
-            <input
-              type="text"
-              className="dsm-input has-icon"
-              value={query}
-              placeholder={t('mcp.searchPlaceholder')}
-              onChange={(e) => setQuery(e.target.value)}
+          <div className="dsm-field-row">
+            <span className="dsm-label">{t('mcp.form.enableNow')}</span>
+            <Switch
+              checked={form.enabled}
+              label={t('mcp.form.enableNow')}
+              onChange={(checked) => setForm((f) => ({ ...f, enabled: checked }))}
             />
           </div>
-        </div>
-        <div className="dsm-tabs">
-          {(
-            ['all', 'connected', 'attention', 'disabled', 'streamable-http', 'stdio'] as McpFilterTab[]
-          ).map((tab) => (
-            <button
-              key={tab}
-              type="button"
-              className={`dsm-tab ${filterTab === tab ? 'is-active' : ''}`.trim()}
-              onClick={() => setFilterTab(tab)}
+
+          <div>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setShowAdvanced((v) => !v)}
             >
-              {t(`mcp.filter.${tab}`)}
-            </button>
-          ))}
-        </div>
-      </div>
+              {t('mcp.form.advanced')}
+            </Button>
+          </div>
 
-      {/* MCP Server list */}
-      {loading && !catalog ? (
-        <p className="dsm-empty">{t('mcp.loading')}</p>
-      ) : filteredServers.length === 0 ? (
-        <p className="dsm-empty">{t('mcp.empty')}</p>
-      ) : (
-        <div className="dsm-list">
-          {filteredServers.map((server) => {
-            const isExpanded = expandedId === server.id;
-            const isBusy = busyId === server.id;
-            const isProbing = Boolean(probingIds[server.id]) || probingAll;
-            const confirming = confirmUninstallId === server.id;
-            const toolCount = Math.max(server.liveTools.length, server.status.toolCount ?? 0);
-
-            return (
-              <div
-                key={server.id}
-                className={`dsm-item ${server.enabled ? '' : 'is-disabled'}`.trim()}
-              >
-                <div className="dsm-item-main">
-                  <div className="dsm-item-info">
-                    <div className="dsm-item-head">
-                      <button
-                        type="button"
-                        className="dsm-btn dsm-btn-xs dsm-btn-ghost"
-                        aria-expanded={isExpanded}
-                        aria-label={t('mcp.inspect')}
-                        onClick={() => setExpandedId(isExpanded ? null : server.id)}
-                      >
-                        {isExpanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-                      </button>
-                      <span className={`dsm-dot ${statusDotClass(server.status.state)}`} aria-hidden="true" />
-                      <span className="dsm-item-name">{server.name}</span>
-                      <span className={`dsm-badge ${statusBadgeClass(server.status.state)}`}>
-                        {t(`mcp.status.${server.status.state}`)}
-                      </span>
-                      <span className="dsm-badge dsm-badge-neutral">
-                        {server.transport === 'stdio' ? 'Stdio' : 'HTTP'}
-                      </span>
-                      <span className="dsm-badge dsm-badge-neutral">{t(`mcp.origin.${server.origin}`)}</span>
-                      {toolCount > 0 ? (
-                        <span className="dsm-badge dsm-badge-blue">
-                          {t('mcp.toolCount', { count: toolCount })}
-                        </span>
-                      ) : null}
-                    </div>
-                    <div className="dsm-item-endpoint" title={server.endpoint}>
-                      {server.endpoint}
-                    </div>
-                  </div>
-
-                  <div className="dsm-item-controls">
-                    <button
-                      type="button"
-                      className="dsm-btn dsm-btn-xs"
-                      disabled={isProbing || isBusy}
-                      onClick={() => void handleProbeOne(server)}
-                    >
-                      {isProbing ? <Loader2 size={12} className="dsm-spin" /> : <Activity size={12} />}
-                      {t('mcp.probe.test')}
-                    </button>
-
-                    {server.restartable ? (
-                      <button
-                        type="button"
-                        className="dsm-btn dsm-btn-xs dsm-btn-ghost"
-                        title={t('mcp.restart')}
-                        aria-label={t('mcp.restart')}
-                        disabled={isBusy}
-                        onClick={() => void handleRestart(server)}
-                      >
-                        <RotateCw size={13} />
-                      </button>
-                    ) : null}
-
-                    {server.editable ? (
-                      <button
-                        type="button"
-                        className="dsm-btn dsm-btn-xs dsm-btn-ghost"
-                        title={t('common.edit')}
-                        aria-label={t('common.edit')}
-                        disabled={isBusy}
-                        onClick={() => {
-                          setForm(formFromServer(server));
-                          setDraftProbe(null);
-                          setImportOpen(false);
-                          setFormOpen(true);
-                        }}
-                      >
-                        <Pencil size={13} />
-                      </button>
-                    ) : null}
-
-                    {confirming ? (
-                      <span className="dsm-confirm-bar">
-                        <button
-                          type="button"
-                          className="dsm-btn dsm-btn-xs dsm-btn-danger-solid"
-                          disabled={isBusy}
-                          onClick={() => void handleUninstall(server)}
-                        >
-                          {t('mcp.uninstall.confirm')}
-                        </button>
-                        <button
-                          type="button"
-                          className="dsm-btn dsm-btn-xs"
-                          disabled={isBusy}
-                          onClick={() => setConfirmUninstallId(null)}
-                        >
-                          {t('common.cancel')}
-                        </button>
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        className="dsm-btn dsm-btn-xs dsm-btn-ghost"
-                        title={server.removable ? t('mcp.uninstall.action') : t('mcp.uninstall.readonlyHint')}
-                        aria-label={t('mcp.uninstall.action')}
-                        disabled={!server.removable || isBusy}
-                        onClick={() => setConfirmUninstallId(server.id)}
-                      >
-                        <Trash2 size={13} />
-                      </button>
-                    )}
-
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={server.enabled}
-                      aria-label={server.name}
-                      className="dsm-toggle"
-                      disabled={!server.toggleable || isBusy}
-                      onClick={() => void handleToggle(server, !server.enabled)}
-                    >
-                      <span className="dsm-toggle-knob" />
-                    </button>
-                  </div>
+          {showAdvanced ? (
+            <>
+              <div className="dsm-grid-2">
+                <div className="dsm-field">
+                  <label className="dsm-label">{t('mcp.form.startupTimeout')}</label>
+                  <Input
+                    type="number"
+                    min={1000}
+                    value={String(form.startupTimeoutMs)}
+                    onChange={(e) => setForm((f) => ({ ...f, startupTimeoutMs: Number(e.target.value) || 30000 }))}
+                  />
                 </div>
-
-                {/* Live runtime error banner when failing/reconnecting */}
-                {(server.status.state === 'failed' ||
-                  server.status.state === 'reconnecting' ||
-                  server.status.state === 'waiting-credentials') &&
-                server.status.lastError ? (
-                  <div className="dsm-probe-box is-fail">
-                    <div className="dsm-probe-head">
-                      <span className="dsm-probe-title">
-                        <AlertCircle size={13} />
-                        {t(`mcp.status.${server.status.state}`)}
-                        {server.status.attempt && server.status.maxAttempts
-                          ? ` (${server.status.attempt}/${server.status.maxAttempts})`
-                          : ''}
-                      </span>
-                    </div>
-                    <div className="dsm-probe-msg">{server.status.lastError}</div>
-                    <div className="dsm-probe-hint">{t(failureHintKey(server.status.failureKind))}</div>
-                  </div>
-                ) : null}
-
-                {/* Connectivity probe result card */}
-                {server.lastProbe ? <ProbeResultBanner probe={server.lastProbe} t={t} /> : null}
-
-                {/* Expandable config & live tools inspector */}
-                {isExpanded ? (
-                  <div className="dsm-detail">
-                    <div className="dsm-detail-grid">
-                      <div className="dsm-detail-field">
-                        <span className="dsm-detail-k">{t('mcp.detail.namespace')}</span>
-                        <span className="dsm-detail-v is-mono">mcp__{server.name}__*</span>
-                      </div>
-                      <div className="dsm-detail-field">
-                        <span className="dsm-detail-k">{t('mcp.detail.timeouts')}</span>
-                        <span className="dsm-detail-v is-mono">
-                          startup {server.startupTimeoutMs}ms
-                          {server.toolCallTimeoutMs ? ` · call ${server.toolCallTimeoutMs}ms` : ''}
-                        </span>
-                      </div>
-                      {server.entryId ? (
-                        <div className="dsm-detail-field is-wide">
-                          <span className="dsm-detail-k">{t('mcp.detail.entryId')}</span>
-                          <span className="dsm-detail-v is-mono">{server.entryId}</span>
-                        </div>
-                      ) : null}
-                      {server.cwd ? (
-                        <div className="dsm-detail-field is-wide">
-                          <span className="dsm-detail-k">{t('mcp.form.cwd')}</span>
-                          <span className="dsm-detail-v is-mono">{server.cwd}</span>
-                        </div>
-                      ) : null}
-                      {server.headerKeys.length > 0 ? (
-                        <div className="dsm-detail-field is-wide">
-                          <span className="dsm-detail-k">{t('mcp.form.headers')}</span>
-                          <div className="dsm-chip-list">
-                            {Object.entries(server.headers).map(([k, v]) => (
-                              <span key={k} className="dsm-chip">
-                                {k}: {v}
-                              </span>
-                            ))}
-                          </div>
-                        </div>
-                      ) : null}
-                      {server.envKeys.length > 0 ? (
-                        <div className="dsm-detail-field is-wide">
-                          <span className="dsm-detail-k">{t('mcp.form.env')}</span>
-                          <div className="dsm-chip-list">
-                            {Object.entries(server.env).map(([k, v]) => (
-                              <span key={k} className="dsm-chip">
-                                {k}={v}
-                              </span>
-                            ))}
-                          </div>
-                        </div>
-                      ) : null}
-                    </div>
-
-                    <div className="dsm-detail-field">
-                      <span className="dsm-detail-k">
-                        {t('mcp.detail.liveTools', { count: server.liveTools.length })}
-                      </span>
-                      {server.liveTools.length === 0 ? (
-                        <span className="dsm-detail-v">{t('mcp.detail.noLiveTools')}</span>
-                      ) : (
-                        <div className="dsm-chip-list">
-                          {server.liveTools.map((tool) => (
-                            <span key={tool} className="dsm-chip">
-                              {tool}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                ) : null}
+                <div className="dsm-field">
+                  <label className="dsm-label">{t('mcp.form.toolTimeout')}</label>
+                  <Input
+                    type="number"
+                    min={1000}
+                    placeholder="30000"
+                    value={form.toolCallTimeoutMs}
+                    onChange={(e) => setForm((f) => ({ ...f, toolCallTimeoutMs: e.target.value }))}
+                  />
+                </div>
               </div>
-            );
-          })}
+              <div className="dsm-field-row">
+                <span className="dsm-label">{t('mcp.form.reconnect')}</span>
+                <Switch
+                  checked={form.reconnectEnabled}
+                  label={t('mcp.form.reconnect')}
+                  onChange={(checked) => setForm((f) => ({ ...f, reconnectEnabled: checked }))}
+                />
+              </div>
+            </>
+          ) : null}
+
+          {draftProbe ? <ProbeSummaryBlock probe={draftProbe} t={t} /> : null}
         </div>
-      )}
+      </Modal>
+
+      {/* Import JSON Modal */}
+      <Modal
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        title={t('mcp.import.title')}
+        description={t('mcp.import.hint')}
+        closeLabel={t('common.cancel')}
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setImportOpen(false)}>
+              {t('common.cancel')}
+            </Button>
+            <Button
+              variant="primary"
+              disabled={!importJson.trim() || busyId === '__import__'}
+              onClick={() => void handleImportJson()}
+            >
+              {t('mcp.import.submit')}
+            </Button>
+          </>
+        }
+      >
+        <div className="dsm-form">
+          <textarea
+            className="dsm-textarea is-mono"
+            rows={8}
+            value={importJson}
+            placeholder={'{\n  "mcpServers": {\n    "github": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-github"] }\n  }\n}'}
+            onChange={(e) => setImportJson(e.target.value)}
+          />
+        </div>
+      </Modal>
+
+      {/* Confirm Uninstall Modal */}
+      <Modal
+        open={uninstallTarget !== null}
+        onClose={() => setUninstallTarget(null)}
+        tone="warning"
+        title={t('mcp.uninstall.action')}
+        description={uninstallTarget ? `${uninstallTarget.name} (${uninstallTarget.endpoint})` : undefined}
+        closeLabel={t('common.cancel')}
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setUninstallTarget(null)}>
+              {t('common.cancel')}
+            </Button>
+            <Button
+              variant="danger"
+              disabled={busyId === uninstallTarget?.id}
+              onClick={() => void handleUninstall()}
+            >
+              {t('mcp.uninstall.confirm')}
+            </Button>
+          </>
+        }
+      />
+
+      {toast ? (
+        <Toast key={toast.seq} text={toast.text} tone={toast.tone} onDone={() => setToast(null)} />
+      ) : null}
     </div>
   );
 }
