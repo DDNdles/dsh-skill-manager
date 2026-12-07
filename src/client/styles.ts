@@ -143,6 +143,7 @@ export const SKILL_MANAGER_CSS = `
   color: var(--dsw-alias-label-primary);
   cursor: pointer;
   white-space: nowrap;
+  flex-shrink: 0;
   max-width: 240px;
   transition: background-color 140ms ease;
 }
@@ -214,22 +215,21 @@ export const SKILL_MANAGER_CSS = `
   cursor: not-allowed;
 }
 
-/* Quiet toolbar row for search + filter + primary action */
+/* Quiet toolbar row for search + filter + refresh (no awkward gap) */
 .dsm-toolbar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
   padding: 14px 0;
   border-bottom: 0.5px solid var(--dsw-alias-border-l2);
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 
 .dsm-toolbar-left {
   display: flex;
   align-items: center;
   gap: 8px;
-  flex: 1 1 220px;
+  flex: 1 1 auto;
   min-width: 0;
 }
 
@@ -241,9 +241,9 @@ export const SKILL_MANAGER_CSS = `
 }
 
 .dsm-search {
-  flex: 1;
-  min-width: 140px;
-  max-width: 280px;
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
 }
 
 /* Section group label — calm, hairline-free, no boxes */

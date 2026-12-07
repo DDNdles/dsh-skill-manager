@@ -34,14 +34,17 @@ export function SkillsNavIcon({ size }: { size?: number }) {
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
+      style={{ display: 'block', flexShrink: 0, transform: 'translateY(1px)' }}
     >
-      <path d="M8.5 13.75H4a1.5 1.5 0 0 1-1.5-1.5v-8.5A1.5 1.5 0 0 1 4 2.25h6.5A1.5 1.5 0 0 1 12 3.75V8.4" />
-      <path d="M5.25 5.65h4.25M5.25 8.4h2.6" />
-      <path
-        d="M11.6 9.4c.18 1.38.92 2.12 2.3 2.3-1.38.18-2.12.92-2.3 2.3-.18-1.38-.92-2.12-2.3-2.3 1.38-.18 2.12-.92 2.3-2.3Z"
-        fill="currentColor"
-        stroke="none"
-      />
+      <g transform="translate(0.15 0)">
+        <path d="M8.5 13.75H4a1.5 1.5 0 0 1-1.5-1.5v-8.5A1.5 1.5 0 0 1 4 2.25h6.5A1.5 1.5 0 0 1 12 3.75V8.4" />
+        <path d="M5.25 5.65h4.25M5.25 8.4h2.6" />
+        <path
+          d="M11.6 9.4c.18 1.38.92 2.12 2.3 2.3-1.38.18-2.12.92-2.3 2.3-.18-1.38-.92-2.12-2.3-2.3 1.38-.18 2.12-.92 2.3-2.3Z"
+          fill="currentColor"
+          stroke="none"
+        />
+      </g>
     </svg>
   );
 }
@@ -59,6 +62,7 @@ export function McpNavIcon({ size }: { size?: number }) {
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
+      style={{ display: 'block', flexShrink: 0, transform: 'translateY(1px)' }}
     >
       <path d="M6.2 2.2v2.6M9.8 2.2v2.6" />
       <path d="M4.2 4.8h7.6v2.1a3.8 3.8 0 0 1-7.6 0V4.8Z" />
