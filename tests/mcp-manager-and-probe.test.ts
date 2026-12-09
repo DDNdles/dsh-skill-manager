@@ -473,4 +473,123 @@ describe('McpManagerBridgeService unified managed + standalone YAML management',
       await fs.rm(tmpDir, { recursive: true, force: true });
     }
   });
+
+  test('auto-probes standalone server without connectionStatusOf and reconciles connecting state on manual probe', async () => {
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'dsm-mcp-autoprobe-'));
+    const patchPath = path.join(tmpDir, 'cordis.patch.yml');
+
+    const mockServer = http.createServer((req, res) => {
+      const chunks: Buffer[] = [];
+      req.on('data', (chunk) => chunks.push(chunk));
+      req.on('end', () => {
+        const body = chunks.length > 0 ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {};
+        if (body.method === 'notifications/initialized') {
+          res.writeHead(202);
+          res.end();
+          return;
+        }
+        res.writeHead(200, { 'content-type': 'application/json', 'mcp-session-id': 'sess-auto' });
+        if (body.method === 'initialize') {
+          res.end(
+            JSON.stringify({
+              jsonrpc: '2.0',
+              id: body.id,
+              result: {
+                protocolVersion: '2025-03-26',
+                capabilities: { tools: {} },
+                serverInfo: { name: 'magpie', version: '0.1.5895' },
+              },
+            }),
+          );
+          return;
+        }
+        res.end(
+          JSON.stringify({
+            jsonrpc: '2.0',
+            id: body.id,
+            result: {
+              tools: [{ name: 'calc__eval' }, { name: 'run_code' }],
+            },
+          }),
+        );
+      });
+    });
+
+    await new Promise<void>((resolve) => mockServer.listen(0, '127.0.0.1', () => resolve()));
+    const addr = mockServer.address() as AddressInfo;
+    const mcpUrl = `http://127.0.0.1:${addr.port}/mcp`;
+
+    await fs.writeFile(
+      patchPath,
+      `- insert:
+    - id: magpie-mcp-magpie
+      name: "@deepseek-ai/dsh-mcp-client"
+      config:
+        serverName: magpie
+        transport: streamable-http
+        url: ${mcpUrl}
+`,
+      'utf8',
+    );
+
+    let exposeStuckConnecting = false;
+    const loaderEntry = {
+      options: {
+        id: 'magpie-mcp-magpie',
+        name: '@deepseek-ai/dsh-mcp-client',
+        config: {
+          serverName: 'magpie',
+          transport: 'streamable-http',
+          url: mcpUrl,
+        },
+      },
+      disabled: false,
+      fiber: { state: 2 },
+      get moduleNamespace() {
+        return exposeStuckConnecting
+          ? {
+              connectionStatusOf: () => ({
+                current: () => ({ state: 'connecting', attempt: 0 }),
+              }),
+            }
+          : {};
+      },
+    };
+
+    const fakeCtx: any = {
+      profileContext: { patchPath },
+      tools: { definitions: () => [] },
+      root: {
+        loader: { entries: () => [loaderEntry] },
+        get(name: string) {
+          return fakeCtx[name];
+        },
+      },
+      get(name: string) {
+        return fakeCtx[name];
+      },
+    };
+
+    try {
+      const bridge = new McpManagerBridgeService(fakeCtx);
+      // 1. Legacy dsh-mcp-client without connectionStatusOf auto-probes and settles immediately to connected
+      const catalog = await bridge.listServers();
+      const magpie = catalog.servers.find((s) => s.id === 'profile:magpie-mcp-magpie')!;
+      expect(magpie.enabled).toBe(true);
+      expect(magpie.status.state).toBe('connected');
+      expect(magpie.status.toolCount).toBe(2);
+      expect(magpie.lastProbe?.ok).toBe(true);
+
+      // 2. Even if runtime status reports stuck `connecting`, manual probe returns updated catalog with `connected`
+      exposeStuckConnecting = true;
+      const probed = await bridge.probeServerById('profile:magpie-mcp-magpie', 5000);
+      expect(probed.probe.ok).toBe(true);
+      const afterProbe = probed.catalog.servers.find((s) => s.id === 'profile:magpie-mcp-magpie')!;
+      expect(afterProbe.status.state).toBe('connected');
+      expect(afterProbe.status.toolCount).toBe(2);
+    } finally {
+      await new Promise<void>((resolve) => mockServer.close(() => resolve()));
+      await fs.rm(tmpDir, { recursive: true, force: true });
+    }
+  });
 });

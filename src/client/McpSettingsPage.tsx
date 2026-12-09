@@ -255,7 +255,7 @@ function McpServerRow({
   const dotState = serverDotState(server, probing);
   const statusLabel = t(`mcp.status.${server.status.state}`);
   const transportLabel = server.transport === 'streamable-http' ? 'HTTP' : 'Stdio';
-  const liveCount = server.liveTools.length;
+  const toolCount = Math.max(server.liveTools.length, server.status.toolCount ?? 0);
   const hasMenu = server.editable || server.origin === 'managed' || server.removable;
 
   return (
@@ -274,7 +274,7 @@ function McpServerRow({
             {server.origin === 'plugin' ? <Tag tone="outline">{t('mcp.origin.plugin')}</Tag> : null}
             <span className="dsm-row-meta">
               {statusLabel}
-              {liveCount > 0 ? ` · ${t('mcp.toolCount', { count: liveCount })}` : ''}
+              {toolCount > 0 ? ` · ${t('mcp.toolCount', { count: toolCount })}` : ''}
               {server.lastProbe
                 ? server.lastProbe.ok
                   ? ` · ${server.lastProbe.durationMs}ms`
@@ -459,17 +459,24 @@ export function McpSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
   }, []);
 
   const loadCatalog = useCallback(
-    async (signal?: AbortSignal) => {
+    async (signal?: AbortSignal, options?: { refresh?: boolean; silent?: boolean }) => {
       try {
-        const res = await rpc<McpCatalogResponse>(ctx, 'listMcp', {}, signal);
+        const res = await rpc<McpCatalogResponse>(
+          ctx,
+          'listMcp',
+          options?.refresh ? { refresh: true } : {},
+          signal,
+        );
         if (signal?.aborted) return;
         setCatalog(res);
-        setError('');
+        if (!options?.silent) setError('');
       } catch (cause) {
         if (signal?.aborted) return;
-        setError(cause instanceof Error ? cause.message : t('errors.loadMcp'));
+        if (!options?.silent) {
+          setError(cause instanceof Error ? cause.message : t('errors.loadMcp'));
+        }
       } finally {
-        if (!signal?.aborted) setLoading(false);
+        if (!signal?.aborted && !options?.silent) setLoading(false);
       }
     },
     [ctx, t],
@@ -480,6 +487,44 @@ export function McpSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
     void loadCatalog(controller.signal);
     return () => controller.abort();
   }, [loadCatalog]);
+
+  const hasTransientServer = useMemo(
+    () =>
+      Boolean(
+        catalog?.servers.some(
+          (s) => s.enabled && (s.status.state === 'connecting' || s.status.state === 'reconnecting'),
+        ),
+      ),
+    [catalog?.servers],
+  );
+
+  useEffect(() => {
+    if (!hasTransientServer || busyId) return;
+    let cancelled = false;
+    let attempt = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let activeController: AbortController | undefined;
+
+    const scheduleNext = () => {
+      if (cancelled || attempt >= 15) return;
+      const delayMs = attempt === 0 ? 500 : attempt === 1 ? 1200 : 2000;
+      attempt += 1;
+      timer = setTimeout(() => {
+        if (cancelled) return;
+        activeController = new AbortController();
+        void loadCatalog(activeController.signal, { silent: true }).finally(() => {
+          scheduleNext();
+        });
+      }, delayMs);
+    };
+
+    scheduleNext();
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+      activeController?.abort();
+    };
+  }, [busyId, hasTransientServer, loadCatalog]);
 
   const handleToggle = useCallback(
     async (server: McpServerItem, enabled: boolean) => {
@@ -537,19 +582,38 @@ export function McpSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
       setProbingIds((prev) => ({ ...prev, [server.id]: true }));
       setError('');
       try {
-        const res = await rpc<{ id: string; probe: McpProbeSummary }>(ctx, 'probeMcp', {
+        const res = await rpc<{ id: string; probe: McpProbeSummary; catalog?: McpCatalogResponse }>(ctx, 'probeMcp', {
           id: server.id,
           timeoutMs: 10000,
         });
-        setCatalog((prev) => {
-          if (!prev) return prev;
-          return {
-            ...prev,
-            servers: prev.servers.map((item) =>
-              item.id === server.id ? { ...item, lastProbe: res.probe } : item,
-            ),
-          };
-        });
+        if (res.catalog) {
+          setCatalog(res.catalog);
+        } else {
+          setCatalog((prev) => {
+            if (!prev) return prev;
+            return {
+              ...prev,
+              servers: prev.servers.map((item) => {
+                if (item.id !== server.id) return item;
+                const nextStatus =
+                  item.enabled && item.status.state === 'connecting'
+                    ? res.probe.ok
+                      ? {
+                          state: 'connected' as const,
+                          toolCount: res.probe.toolNames.length,
+                          connectedAt: res.probe.probedAt,
+                        }
+                      : {
+                          state: 'failed' as const,
+                          ...(res.probe.message ? { lastError: res.probe.message } : {}),
+                          failureKind: res.probe.failureKind,
+                        }
+                    : item.status;
+                return { ...item, status: nextStatus, lastProbe: res.probe };
+              }),
+            };
+          });
+        }
         setExpandedId(server.id);
         if (res.probe.ok) {
           pushToast(
@@ -740,7 +804,7 @@ export function McpSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
               }
               onClick={() => {
                 setLoading(true);
-                void loadCatalog();
+                void loadCatalog(undefined, { refresh: true });
               }}
             />
           </Tooltip>

@@ -42,11 +42,19 @@ interface StandalonePatchEntry {
 
 export class McpManagerBridgeService {
   private readonly probeCache = new Map<string, McpProbeSummary>();
+  private readonly autoProbeInFlight = new Map<string, Promise<void>>();
+  private readonly lifetime = new AbortController();
 
-  constructor(private readonly ctx: any) {}
+  constructor(private readonly ctx: any) {
+    if (typeof ctx?.effect === 'function') {
+      ctx.effect(() => () => {
+        this.lifetime.abort();
+      }, 'dsh-skill-manager: mcp auto-probe lifecycle');
+    }
+  }
 
   /** Collect every MCP server across `mcpManager` (configured + plugin-registered) and standalone `dsh-mcp-client` rows. */
-  async listServers(): Promise<McpCatalogResponse> {
+  async listServers(options?: { refresh?: boolean; skipAutoProbe?: boolean }): Promise<McpCatalogResponse> {
     const mcpManager = this.getMcpManager();
     const liveToolsByServer = this.collectLiveToolsByServer();
     const managedEntryId = this.findMcpManagerEntryId();
@@ -54,6 +62,7 @@ export class McpManagerBridgeService {
 
     const items: McpServerItem[] = [];
     const seenManagedNames = new Set<string>();
+    const pendingAutoProbes: Array<{ item: McpServerItem; promise: Promise<void> }> = [];
 
     // 1. Managed & plugin-registered servers from `ctx.mcpManager`
     const views: Array<{ name: string; configured: boolean; status: any }> =
@@ -74,8 +83,9 @@ export class McpManagerBridgeService {
       const transport: McpTransport = rawCfg?.transport === 'stdio' ? 'stdio' : 'streamable-http';
       const enabled = isConfigured ? rawCfg.enabled !== false : view?.status?.state !== 'disabled';
       const liveTools = liveToolsByServer.get(serverName) ?? [];
-      const status = normalizeRuntimeStatus(view?.status, enabled, liveTools.length);
       const id = `${origin}:${serverName}`;
+      const lastProbe = this.probeCache.get(id);
+      const status = normalizeRuntimeStatus(view?.status, enabled, liveTools.length, lastProbe);
 
       items.push({
         id,
@@ -106,7 +116,7 @@ export class McpManagerBridgeService {
         reconnectEnabled: rawCfg?.reconnect?.enabled !== false,
         status,
         liveTools,
-        ...(this.probeCache.has(id) ? { lastProbe: this.probeCache.get(id) } : {}),
+        ...(lastProbe ? { lastProbe } : {}),
       });
     }
 
@@ -119,10 +129,11 @@ export class McpManagerBridgeService {
       const liveTools = liveToolsByServer.get(entry.serverName) ?? [];
       const rawStatus = this.readLoaderEntryConnectionStatus(loaderEntry);
       const enabled = !entry.disabled;
-      const status = normalizeRuntimeStatus(rawStatus, enabled, liveTools.length);
       const id = `profile:${entry.id}`;
+      const lastProbe = this.probeCache.get(id);
+      const status = normalizeRuntimeStatus(rawStatus, enabled, liveTools.length, lastProbe);
 
-      items.push({
+      const item: McpServerItem = {
         id,
         name: entry.serverName,
         entryId: entry.id,
@@ -152,8 +163,40 @@ export class McpManagerBridgeService {
         reconnectEnabled: entry.reconnectEnabled,
         status,
         liveTools,
-        ...(this.probeCache.has(id) ? { lastProbe: this.probeCache.get(id) } : {}),
-      });
+        ...(lastProbe ? { lastProbe } : {}),
+      };
+      items.push(item);
+
+      // Older/hoisted `@deepseek-ai/dsh-mcp-client` builds (e.g. 0.2.0-rc.2) do not export `connectionStatusOf`.
+      // When no runtime status handle and no live tools are available, run a single-flight probe so the row
+      // settles to `connected` or `failed` instead of spinning in `connecting` indefinitely.
+      const isLoaderInitializing = Boolean(loaderEntry?._initTask) || loaderEntry?.fiber?.state === 1;
+      if (
+        !options?.skipAutoProbe &&
+        enabled &&
+        rawStatus === undefined &&
+        liveTools.length === 0 &&
+        !isLoaderInitializing &&
+        (!lastProbe || options?.refresh)
+      ) {
+        pendingAutoProbes.push({ item, promise: this.scheduleAutoProbe(item) });
+      }
+    }
+
+    // Give fast local MCP servers a brief window (<= 250ms) to settle on the initial listing so the UI
+    // renders `connected` immediately without flashing a spinner, while slow/unreachable servers never block.
+    if (pendingAutoProbes.length > 0) {
+      await waitWithBudget(
+        Promise.allSettled(pendingAutoProbes.map((p) => p.promise)),
+        250,
+      );
+      for (const { item } of pendingAutoProbes) {
+        const freshProbe = this.probeCache.get(item.id);
+        if (freshProbe) {
+          item.lastProbe = freshProbe;
+          item.status = normalizeRuntimeStatus(undefined, item.enabled, item.liveTools.length, freshProbe);
+        }
+      }
     }
 
     items.sort((a, b) => a.name.localeCompare(b.name) || a.origin.localeCompare(b.origin));
@@ -235,18 +278,20 @@ export class McpManagerBridgeService {
 
   /** Toggle a managed or standalone `dsh-mcp-client` server enabled/disabled. */
   async toggleServer(id: string, enabled: boolean): Promise<McpCatalogResponse> {
-    const catalog = await this.listServers();
+    const catalog = await this.listServers({ skipAutoProbe: true });
     const target = catalog.servers.find((s) => s.id === id);
     if (!target) throw new Error(`MCP server "${id}" not found.`);
 
     if (target.origin === 'managed') {
       const entryId = this.findMcpManagerEntryId();
       await this.mutateManagedServerEnabled(entryId, target.name, enabled);
+      this.probeCache.delete(id);
       return this.listServers();
     }
 
     if (target.origin === 'profile-client' && target.entryId) {
       await this.editProfilePatchForStandalone(target.entryId, 'toggle', enabled);
+      this.probeCache.delete(id);
       return this.listServers();
     }
 
@@ -255,7 +300,7 @@ export class McpManagerBridgeService {
 
   /** Uninstall (delete) a managed or user-inserted profile MCP server. */
   async uninstallServer(id: string): Promise<McpCatalogResponse> {
-    const catalog = await this.listServers();
+    const catalog = await this.listServers({ skipAutoProbe: true });
     const target = catalog.servers.find((s) => s.id === id);
     if (!target) throw new Error(`MCP server "${id}" not found.`);
     if (!target.removable) {
@@ -280,7 +325,7 @@ export class McpManagerBridgeService {
 
   /** Restart/reconnect a live managed MCP server via `ctx.mcpManager.restart()`. */
   async restartServer(id: string): Promise<McpCatalogResponse> {
-    const catalog = await this.listServers();
+    const catalog = await this.listServers({ skipAutoProbe: true });
     const target = catalog.servers.find((s) => s.id === id);
     if (!target) throw new Error(`MCP server "${id}" not found.`);
     const mcpManager = this.getMcpManager();
@@ -288,6 +333,7 @@ export class McpManagerBridgeService {
       throw new Error('DSH MCP Manager service is not active in this profile.');
     }
     await mcpManager.restart(target.name);
+    this.probeCache.delete(id);
     return this.listServers();
   }
 
@@ -296,14 +342,15 @@ export class McpManagerBridgeService {
     id: string;
     name: string;
     probe: McpProbeSummary;
+    catalog: McpCatalogResponse;
   }> {
-    const catalog = await this.listServers();
+    const catalog = await this.listServers({ skipAutoProbe: true });
     const target = catalog.servers.find((s) => s.id === id);
     if (!target) throw new Error(`MCP server "${id}" not found.`);
 
     const probe = await this.executeProbeForServer(target, timeoutMs, signal);
     this.probeCache.set(id, probe);
-    return { id, name: target.name, probe };
+    return { id, name: target.name, probe, catalog: await this.listServers({ skipAutoProbe: true }) };
   }
 
   /** Run connectivity probes across all configured MCP servers in parallel (bounded concurrency). */
@@ -311,7 +358,7 @@ export class McpManagerBridgeService {
     results: Record<string, McpProbeSummary>;
     catalog: McpCatalogResponse;
   }> {
-    const catalog = await this.listServers();
+    const catalog = await this.listServers({ skipAutoProbe: true });
     const results: Record<string, McpProbeSummary> = {};
     const queue = [...catalog.servers];
     const concurrency = Math.min(4, Math.max(1, queue.length));
@@ -330,7 +377,7 @@ export class McpManagerBridgeService {
 
     return {
       results,
-      catalog: await this.listServers(),
+      catalog: await this.listServers({ skipAutoProbe: true }),
     };
   }
 
@@ -353,6 +400,28 @@ export class McpManagerBridgeService {
     const dshProbe = await this.tryProbeViaDshClient(directCfg, timeoutMs, signal);
     if (dshProbe) return dshProbe;
     return probeMcpDirect(directCfg, { timeoutMs, signal });
+  }
+
+  private scheduleAutoProbe(target: McpServerItem): Promise<void> {
+    const existing = this.autoProbeInFlight.get(target.id);
+    if (existing) return existing;
+
+    const run = (async () => {
+      try {
+        if (this.lifetime.signal.aborted) return;
+        const probe = await this.executeProbeForServer(target, 5_000, this.lifetime.signal);
+        if (!this.lifetime.signal.aborted) {
+          this.probeCache.set(target.id, probe);
+        }
+      } catch {
+        // Auto-probe failures are non-fatal; explicit probe surfaces details.
+      } finally {
+        this.autoProbeInFlight.delete(target.id);
+      }
+    })();
+
+    this.autoProbeInFlight.set(target.id, run);
+    return run;
   }
 
   private async executeProbeForServer(
@@ -903,15 +972,34 @@ function normalizeRuntimeStatus(
   raw: any,
   enabled: boolean,
   liveToolCount: number,
+  lastProbe?: McpProbeSummary,
 ): McpRuntimeStatusView {
   if (!enabled) {
     return { state: 'disabled' };
   }
-  if (!raw || typeof raw !== 'object') {
+  const fallbackFromLiveOrProbe = (): McpRuntimeStatusView => {
     if (liveToolCount > 0) {
       return { state: 'connected', toolCount: liveToolCount };
     }
+    if (lastProbe?.ok) {
+      return {
+        state: 'connected',
+        toolCount: lastProbe.toolNames.length,
+        connectedAt: lastProbe.probedAt,
+      };
+    }
+    if (lastProbe && !lastProbe.ok) {
+      return {
+        state: 'failed',
+        ...(lastProbe.message ? { lastError: lastProbe.message } : {}),
+        failureKind: lastProbe.failureKind ?? classifyMcpFailure(lastProbe.message),
+      };
+    }
     return { state: 'connecting', attempt: 0 };
+  };
+
+  if (!raw || typeof raw !== 'object') {
+    return fallbackFromLiveOrProbe();
   }
   switch (raw.state) {
     case 'connected':
@@ -921,6 +1009,9 @@ function normalizeRuntimeStatus(
         ...(typeof raw.connectedAt === 'number' ? { connectedAt: raw.connectedAt } : {}),
       };
     case 'connecting':
+      if (liveToolCount > 0 || lastProbe) {
+        return fallbackFromLiveOrProbe();
+      }
       return {
         state: 'connecting',
         attempt: typeof raw.attempt === 'number' ? raw.attempt : 0,
@@ -959,9 +1050,22 @@ function normalizeRuntimeStatus(
       };
     }
     default:
-      return liveToolCount > 0
-        ? { state: 'connected', toolCount: liveToolCount }
-        : { state: 'connecting', attempt: 0 };
+      return fallbackFromLiveOrProbe();
+  }
+}
+
+async function waitWithBudget(task: Promise<unknown>, budgetMs: number): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      task,
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, budgetMs);
+        timer.unref?.();
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 }
 

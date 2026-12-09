@@ -111,7 +111,7 @@ export class SkillManagerRpcService extends TypertRemoteService {
 
         /* ── MCP endpoints ───────────────────────────────────────────────── */
         case 'listMcp':
-          return await this.mcpManager.listServers();
+          return await this.mcpManager.listServers({ refresh: payload.refresh === true });
         case 'upsertMcp':
           return await this.mcpManager.upsertServer(payload as unknown as McpServerUpsertInput);
         case 'importMcpJson':
