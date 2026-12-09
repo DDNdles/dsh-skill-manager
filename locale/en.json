@@ -4,10 +4,6 @@
     "description": "Adds dedicated Skills and MCP Servers pages in DeepSeek Harness Settings with global and per-workspace skill toggles, safe uninstall, and live MCP connectivity probing",
     "detail": "docs/DETAIL.md"
   },
-  "command": {
-    "label": "Skills & MCP Manager",
-    "description": "Inspect skills, per-workspace overrides, and MCP connectivity"
-  },
   "settings": {
     "skillsNav": "Skills",
     "mcpNav": "MCP Servers"

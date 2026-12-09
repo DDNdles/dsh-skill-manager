@@ -4,10 +4,6 @@
     "description": "DeepSeek Harness の設定に「スキル」と「MCP サーバー」の 2 ページを追加。ワークスペース別のスキル ON/OFF、安全なアンインストール、MCP のリアルタイム疎通確認に対応",
     "detail": "docs/DETAIL.md"
   },
-  "command": {
-    "label": "スキル＆MCP マネージャー",
-    "description": "スキル・ワークスペース上書き・MCP 疎通状態を確認"
-  },
   "settings": {
     "skillsNav": "スキル",
     "mcpNav": "MCP サーバー"

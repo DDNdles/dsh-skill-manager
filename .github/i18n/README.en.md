@@ -51,7 +51,7 @@ A **Skills and MCP server management plugin** for **DeepSeek Harness (DSH)**. It
 | **Policy & Parsing Core** | `src/core/policy.ts` + `frontmatter.ts` + `mcp-validate.ts` | Cross-platform canonical paths & `fs:<baseDir>:<name>` skill keys, exact & longest-ancestor workspace override resolution, DSH `SKILL.md` YAML frontmatter validation/diagnostics, MCP validation, secret redaction (preserving `${credential:...}`), failure classification, and `mcpServers` JSON import |
 | **Host Skill Governance** | `src/host/skill-manager.ts` + `store.ts` | Wraps `ctx.skills.snapshot`/`list`/`get` via `ctx.effect` and triggers `control.invalidate()` via an empty sync provider; discovers project/user `.dsh/skills`, `.agents/skills`, and bundled preset skills; enforces `lstat`-verified symlink/junction-safe uninstall and atomic JSON persistence |
 | **MCP Bridge & Live Probe** | `src/host/mcp-manager.ts` + `mcp-probe.ts` | Unifies `mcp-manager` managed servers and standalone `@deepseek-ai/dsh-mcp-client` rows in `cordis.patch.yml`; runs a 3-tier probe (`mcpManager.probe` → `dsh-mcp-client` → native JSON-RPC 2.0 HTTP JSON/SSE + Stdio with paginated `tools/list`) |
-| **Dual Settings Pages & Command** | `src/client/SkillsSettingsPage.tsx` + `McpSettingsPage.tsx` + `src/host/rpc.ts` | Mounts **Skills** (`order: 24`) and **MCP Servers** (`order: 25`) in Settings navigation over owner-guarded `dshSkillManager` Typert RPC, paired with `/skill-manager` quick diagnostics |
+| **Dual Settings Pages** | `src/client/SkillsSettingsPage.tsx` + `McpSettingsPage.tsx` + `src/host/rpc.ts` | Mounts **Skills** (`order: 24`) and **MCP Servers** (`order: 25`) in Settings navigation over owner-guarded `dshSkillManager` Typert RPC |
 
 <img alt="02" src="../assets/route-02.svg" width="100%" />
 
@@ -96,7 +96,6 @@ node scripts/verify-profile.mjs --profile desktop
 After restarting DSH:
 1. Open **Settings → Skills**: switch between **Global Defaults** and any workspace, toggle skills per repository, reset workspace overrides, create a new `SKILL.md`, inspect skill contents/files, or uninstall safely.
 2. Open **Settings → MCP Servers**: inspect live connection status and tool counts across managed and standalone MCP servers, click **Test All** or probe individual/draft configs, add/edit/toggle/restart/uninstall servers, or import `{ "mcpServers": { ... } }` JSON snippets.
-3. Run `/skill-manager status`, `/skill-manager skills`, `/skill-manager mcp`, or `/skill-manager probe [name]` in any session for quick inspection.
 
 <img alt="03" src="../assets/route-03.svg" width="100%" />
 
@@ -137,14 +136,10 @@ dsh-skill-manager/
 ```
 
 <details>
-<summary>Expand to view /skill-manager commands and dshSkillManager RPC endpoints</summary>
+<summary>Expand to view r RPC endpoints</summary>
 
 | Entry | Kind | Purpose |
 | --- | --- | --- |
-| `/skill-manager status` | Slash command | Summarize active workspace enabled/disabled skills, override counts, and MCP health |
-| `/skill-manager skills` | Slash command | List effective enabled and disabled skills in the current working directory |
-| `/skill-manager mcp` | Slash command | List all managed and standalone MCP servers with live tool counts |
-| `/skill-manager probe [name]` | Slash command | Run live connectivity probes against one or all MCP servers |
 | `dshSkillManager/*` | Typert RPC | Exposes `listSkills`, `skillDetail`, `toggleSkill`, `uninstallSkill`, `listMcp`, `probeMcp`, `probeAllMcp`, and unified `call` (owner-only auth on all mutations) |
 
 </details>

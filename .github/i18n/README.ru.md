@@ -51,7 +51,7 @@
 | **Политики и парсинг** | `src/core/policy.ts` + `frontmatter.ts` + `mcp-validate.ts` | Кроссплатформенная нормализация путей, ключи `fs:<baseDir>:<name>`, разрешение переопределений по workspace, проверка `SKILL.md`, маскирование секретов (с сохранением `${credential:...}`), классификация ошибок и импорт JSON |
 | **Управление навыками** | `src/host/skill-manager.ts` + `store.ts` | Безопасно оборачивает `ctx.skills.snapshot`/`list`/`get` через `ctx.effect`, сбрасывает кеш реестра, сканирует `.dsh/skills` / `.agents/skills` / пресеты и защищает симлинки через `lstat` |
 | **Мост MCP и живая проверка** | `src/host/mcp-manager.ts` + `mcp-probe.ts` | Объединяет серверы `mcp-manager` и автономные записи `dsh-mcp-client` в `cordis.patch.yml`; 3-уровневая проверка вплоть до прямого JSON-RPC 2.0 (HTTP JSON/SSE и Stdio) |
-| **Две страницы настроек и команда** | `src/client/SkillsSettingsPage.tsx` + `McpSettingsPage.tsx` + `src/host/rpc.ts` | Регистрирует **Навыки** (`order: 24`) и **Серверы MCP** (`order: 25`), RPC `dshSkillManager` с проверкой прав владельца и команду `/skill-manager` |
+| **Две страницы настроек** | `src/client/SkillsSettingsPage.tsx` + `McpSettingsPage.tsx` + `src/host/rpc.ts` | Регистрирует **Навыки** (`order: 24`) и **Серверы MCP** (`order: 25`), RPC `dshSkillManager` с проверкой прав владельца |
 
 <img alt="02" src="../assets/route-02.svg" width="100%" />
 

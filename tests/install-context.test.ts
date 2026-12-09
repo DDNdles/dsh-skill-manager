@@ -165,13 +165,8 @@ describe('packed dsh-skill-manager in a minimal dsh context', () => {
     expect(Array.isArray(mcpRes.servers)).toBe(true);
   });
 
-  test('registers the /skill-manager slash command with a valid handler', async () => {
-    expect(registeredCommands).toHaveLength(1);
-    expect(registeredCommands[0].name).toBe('skill-manager');
-    expect(typeof registeredCommands[0].handler).toBe('function');
-    const res = await registeredCommands[0].handler({ rawInput: 'skills' });
-    expect(res.kind).toBe('success');
-    expect(res.text).toContain('sample-skill');
+  test('does not register any slash commands', () => {
+    expect(registeredCommands).toHaveLength(0);
   });
 });
 

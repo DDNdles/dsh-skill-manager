@@ -51,7 +51,7 @@
 | **策略与解析引擎** | `src/core/policy.ts` + `frontmatter.ts` + `mcp-validate.ts` | 跨平台规范路径与 `fs:<baseDir>:<name>` 技能键、工作区精确/祖先前缀覆盖解析、`SKILL.md` 前置 YAML 校验与诊断、MCP 命名/敏感头脱敏（保留 `${credential:...}`）、故障分类与 `mcpServers` JSON 导入 |
 | **技能宿主治理** | `src/host/skill-manager.ts` + `store.ts` | 通过 `ctx.effect` 无损包覆 `ctx.skills.snapshot`/`list`/`get` 并注册空同步 Provider 触发 `control.invalidate()`；扫描全局与项目 `.dsh/skills` / `.agents/skills` 及内置预设技能；内置 `lstat` 软链/Junction 保护卸载与原子状态落盘 |
 | **MCP 桥接与探活** | `src/host/mcp-manager.ts` + `mcp-probe.ts` | 统一纳管 `mcp-manager` 托管服务器与 `cordis.patch.yml` 独立 `@deepseek-ai/dsh-mcp-client` 条目（如 Magpie）；三级探活链（`mcpManager.probe` → `dsh-mcp-client` → 原生 JSON-RPC 2.0 HTTP JSON/SSE + Stdio 分页 `tools/list`） |
-| **原生双设置页与命令** | `src/client/SkillsSettingsPage.tsx` + `McpSettingsPage.tsx` + `src/host/rpc.ts` | 在原生设置左侧导航注册「技能（order 24）」与「MCP 服务器（order 25）」两页，经 `dshSkillManager` Typert RPC 通讯并校验会话 Owner 权限，辅以 `/skill-manager` 快捷命令 |
+| **原生双设置页** | `src/client/SkillsSettingsPage.tsx` + `McpSettingsPage.tsx` + `src/host/rpc.ts` | 在原生设置左侧导航注册「技能（order 24）」与「MCP 服务器（order 25）」两页，经 `dshSkillManager` Typert RPC 通讯并校验会话 Owner 权限 |
 
 <img alt="02" src=".github/assets/route-02.svg" width="100%" />
 
@@ -94,9 +94,8 @@ node scripts/verify-profile.mjs --profile desktop
 ```
 
 安装重启后即刻自动生效：
-1. 打开 **设置 → 技能**：顶部切换「全局默认」或任意工作区，单独开启/关闭技能、重置工作区覆盖、新建 `SKILL.md`、展开查看详情与目录文件、或安全卸载技能。
-2. 打开 **设置 → MCP 服务器**：查看全部托管与独立 MCP 实时连接状态与工具数，一键「检测全部连通」或逐台探活、保存前草稿测连、增改删/启停/重启服务器、或通过 JSON 片段批量导入。
-3. 在对话中输入 `/skill-manager status`、`/skill-manager skills`、`/skill-manager mcp` 或 `/skill-manager probe [name]` 随时快捷排查。
+1. 打开 **设置 → 技能**：顶部切换「全局默认」或任意工作区，单独开启/关闭技能、重置工作区覆盖、展开查看详情与目录文件、或安全卸载技能。
+2. 打开 **设置 → MCP 服务器**：查看全部托管与独立 MCP 实时连接状态与工具数，一键「检测全部」或逐台探活、编辑/启停/重启或卸载服务器。
 
 <img alt="03" src=".github/assets/route-03.svg" width="100%" />
 
@@ -128,7 +127,7 @@ node scripts/verify-profile.mjs --profile desktop
 dsh-skill-manager/
 ├── src/
 │   ├── core/                     # 纯领域模块：类型定义、工作区覆盖策略、SKILL.md 前置解析、MCP 校验与故障分类
-│   ├── host/                     # Cordis 宿主入口、状态原子存储、ctx.skills 治理、MCP 桥接、三级连通探针、RPC 与命令
+│   ├── host/                     # Cordis 宿主入口、状态原子存储、ctx.skills 治理、MCP 桥接、三级连通探针与 RPC
 │   └── client/                   # 双原生设置页（SkillsSettingsPage / McpSettingsPage）、DSH 样式表与 RPC/多语言封装
 ├── locale/                       # 8 门 DSH 界面语言包（zh / en / ja / de / es / fr / pt / ru）
 ├── docs/                         # DSH 插件详情页文档与矢量预览图（DETAIL.zh.md / DETAIL.md / preview*.svg）
@@ -137,14 +136,10 @@ dsh-skill-manager/
 ```
 
 <details>
-<summary>展开查看 /skill-manager 命令与 dshSkillManager RPC 端点一览</summary>
+<summary>展开查看 dshSkillManager RPC 端点一览</summary>
 
 | 入口 | 类型 | 作用 |
 | --- | --- | --- |
-| `/skill-manager status` | Slash 命令 | 汇总当前工作区已启用/禁用技能数、覆盖数与 MCP 连接状态 |
-| `/skill-manager skills` | Slash 命令 | 列出当前目录生效与被屏蔽的技能明细 |
-| `/skill-manager mcp` | Slash 命令 | 列出全部托管与独立 MCP 服务器及其在线工具数 |
-| `/skill-manager probe [name]` | Slash 命令 | 实时检测指定或全部 MCP 服务器的连通性与延迟 |
 | `dshSkillManager/*` | Typert RPC | 提供 `listSkills`、`skillDetail`、`toggleSkill`、`uninstallSkill`、`listMcp`、`probeMcp`、`probeAllMcp` 及统一 `call` 分发（全部变更端点强制 Owner 鉴权） |
 
 </details>

@@ -221,6 +221,12 @@ describe('McpManagerBridgeService unified managed + standalone YAML management',
     expect(reenabled).not.toContain('disabled: true');
     expect(reenabled).toContain('magpie-mcp-magpie');
 
+    // Trailing top-level disabled override (e.g. from plugin manager) is also cleaned when re-enabling
+    const withTrailingOverride = `${reenabled}- id: magpie-mcp-magpie\n  disabled: true\n`;
+    const cleanedOverride = transformStandalonePatchYaml(withTrailingOverride, 'magpie-mcp-magpie', 'toggle', true);
+    expect(cleanedOverride).not.toContain('disabled: true');
+    expect(cleanedOverride).toContain('magpie-mcp-magpie');
+
     const removed = transformStandalonePatchYaml(reenabled, 'magpie-mcp-magpie', 'remove');
     expect(removed).not.toContain('magpie-mcp-magpie');
     expect(removed).toContain('llm-default');
@@ -342,18 +348,127 @@ describe('McpManagerBridgeService unified managed + standalone YAML management',
       });
       expect(afterAdd.servers.some((s) => s.name === 'local_fs')).toBe(true);
 
-      // Toggle standalone magpie off and back on -> updates cordis.patch.yml atomically
-      await bridge.toggleServer(magpie.id, false);
+      // Toggle standalone magpie off and back on -> updates cordis.patch.yml atomically and returns updated state
+      const afterDisable = await bridge.toggleServer(magpie.id, false);
       const patchAfterDisable = await fs.readFile(patchPath, 'utf8');
       expect(patchAfterDisable).toContain('disabled: true');
+      expect(afterDisable.servers.find((s) => s.id === magpie.id)?.enabled).toBe(false);
 
-      await bridge.toggleServer(magpie.id, true);
+      const afterEnable = await bridge.toggleServer(magpie.id, true);
       const patchAfterEnable = await fs.readFile(patchPath, 'utf8');
       expect(patchAfterEnable).not.toContain('disabled: true');
+      expect(afterEnable.servers.find((s) => s.id === magpie.id)?.enabled).toBe(true);
 
       // Uninstall managed local_fs
       const afterDel = await bridge.uninstallServer('managed:local_fs');
       expect(afterDel.servers.some((s) => s.name === 'local_fs')).toBe(false);
+    } finally {
+      await fs.rm(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  test('reconciles standalone toggle via hmr.runExclusive + hmr.reconcileProfile and reads moduleNamespace status', async () => {
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'dsm-mcp-hmr-'));
+    const patchPath = path.join(tmpDir, 'cordis.patch.yml');
+    await fs.writeFile(
+      patchPath,
+      `- insert:
+    - id: magpie-mcp-magpie
+      name: "@deepseek-ai/dsh-mcp-client"
+      disabled: true
+      config:
+        serverName: magpie
+        transport: streamable-http
+        url: http://127.0.0.1:3425/mcp/magpie/hub/dsh
+`,
+      'utf8',
+    );
+
+    let loaderDisabled = true;
+    let inExclusive = false;
+    const reconcileCalls: string[][] = [];
+
+    const loaderEntry = {
+      options: {
+        id: 'magpie-mcp-magpie',
+        name: '@deepseek-ai/dsh-mcp-client',
+        get disabled() {
+          return loaderDisabled;
+        },
+        config: {
+          serverName: 'magpie',
+          transport: 'streamable-http',
+          url: 'http://127.0.0.1:3425/mcp/magpie/hub/dsh',
+        },
+      },
+      get disabled() {
+        return loaderDisabled;
+      },
+      fiber: { state: 2 },
+      moduleNamespace: {
+        connectionStatusOf() {
+          return {
+            current: () =>
+              loaderDisabled
+                ? { state: 'closed' }
+                : { state: 'connected', toolCount: 3, connectedAt: 1700000000000 },
+          };
+        },
+      },
+    };
+
+    const fakeCtx: any = {
+      profileContext: { patchPath },
+      hmr: {
+        async runExclusive<T>(op: () => Promise<T>): Promise<T> {
+          inExclusive = true;
+          try {
+            return await op();
+          } finally {
+            inExclusive = false;
+          }
+        },
+        async reconcileProfile(requiredIds: string[] = []) {
+          expect(inExclusive).toBe(true);
+          reconcileCalls.push(requiredIds);
+          const content = await fs.readFile(patchPath, 'utf8');
+          loaderDisabled = content.includes('disabled: true');
+          return { warnings: [], pending: [] };
+        },
+      },
+      tools: { definitions: () => [] },
+      root: {
+        loader: { entries: () => [loaderEntry] },
+        get(name: string) {
+          return fakeCtx[name];
+        },
+      },
+      get(name: string) {
+        return fakeCtx[name];
+      },
+    };
+
+    try {
+      const bridge = new McpManagerBridgeService(fakeCtx);
+      const before = await bridge.listServers();
+      const magpieBefore = before.servers.find((s) => s.id === 'profile:magpie-mcp-magpie')!;
+      expect(magpieBefore.enabled).toBe(false);
+      expect(magpieBefore.status.state).toBe('disabled');
+
+      // Enabling triggers hmr.reconcileProfile(['magpie-mcp-magpie']) and reads connected status from moduleNamespace
+      const afterOn = await bridge.toggleServer('profile:magpie-mcp-magpie', true);
+      const magpieOn = afterOn.servers.find((s) => s.id === 'profile:magpie-mcp-magpie')!;
+      expect(reconcileCalls).toEqual([['magpie-mcp-magpie']]);
+      expect(magpieOn.enabled).toBe(true);
+      expect(magpieOn.status.state).toBe('connected');
+      expect(magpieOn.status.toolCount).toBe(3);
+
+      // Disabling triggers hmr.reconcileProfile([]) and transitions cleanly back to disabled
+      const afterOff = await bridge.toggleServer('profile:magpie-mcp-magpie', false);
+      const magpieOff = afterOff.servers.find((s) => s.id === 'profile:magpie-mcp-magpie')!;
+      expect(reconcileCalls).toEqual([['magpie-mcp-magpie'], []]);
+      expect(magpieOff.enabled).toBe(false);
+      expect(magpieOff.status.state).toBe('disabled');
     } finally {
       await fs.rm(tmpDir, { recursive: true, force: true });
     }

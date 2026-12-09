@@ -416,16 +416,28 @@ export class McpManagerBridgeService {
     signal?: AbortSignal,
     entryId?: string,
   ): Promise<McpProbeSummary | null> {
+    const resolveExports = (entry: any): any => {
+      const mod = entry?.moduleNamespace;
+      if (mod && typeof mod.probeServer === 'function' && typeof mod.Config === 'function') return mod;
+      const rt = entry?.fiber?.runtime;
+      if (rt && typeof rt.probeServer === 'function' && typeof rt.Config === 'function') return rt;
+      return undefined;
+    };
+
     let clientRuntime: any;
     if (entryId) {
-      clientRuntime = this.findLoaderEntryById(entryId)?.fiber?.runtime;
+      clientRuntime = resolveExports(this.findLoaderEntryById(entryId));
     }
     if (!clientRuntime) {
       const loaderEntries = this.getLoaderEntries();
-      const anyClient = loaderEntries.find(
-        (entry) => entry?.options?.name === MCP_CLIENT_PKG && typeof entry?.fiber?.runtime?.probeServer === 'function',
-      );
-      clientRuntime = anyClient?.fiber?.runtime;
+      for (const entry of loaderEntries) {
+        if (entry?.options?.name !== MCP_CLIENT_PKG) continue;
+        const resolved = resolveExports(entry);
+        if (resolved) {
+          clientRuntime = resolved;
+          break;
+        }
+      }
     }
     if (!clientRuntime || typeof clientRuntime.probeServer !== 'function' || typeof clientRuntime.Config !== 'function') {
       return null;
@@ -613,7 +625,7 @@ export class McpManagerBridgeService {
   private readLoaderEntryConnectionStatus(entry: any): any | undefined {
     if (!entry?.fiber) return undefined;
     try {
-      const statusFn = entry.fiber.runtime?.connectionStatusOf;
+      const statusFn = entry.moduleNamespace?.connectionStatusOf ?? entry.fiber.runtime?.connectionStatusOf;
       if (typeof statusFn === 'function') {
         const cell = statusFn(entry.fiber);
         return cell?.current?.();
@@ -638,6 +650,7 @@ export class McpManagerBridgeService {
       const cfg = isPlainObject(opts.config) ? opts.config : {};
       const serverName = typeof cfg.serverName === 'string' && cfg.serverName.trim() ? cfg.serverName.trim() : opts.id;
       const transport: McpTransport = cfg.transport === 'stdio' ? 'stdio' : 'streamable-http';
+      const isDisabled = typeof entry.disabled === 'boolean' ? entry.disabled : opts.disabled === true;
       byId.set(opts.id, {
         id: opts.id,
         serverName,
@@ -651,7 +664,7 @@ export class McpManagerBridgeService {
         startupTimeoutMs: typeof cfg.startupTimeoutMs === 'number' ? cfg.startupTimeoutMs : 30_000,
         ...(typeof cfg.toolCallTimeoutMs === 'number' ? { toolCallTimeoutMs: cfg.toolCallTimeoutMs } : {}),
         reconnectEnabled: (cfg.reconnect as any)?.enabled !== false,
-        disabled: opts.disabled === true,
+        disabled: isDisabled,
         userInserted: false,
       });
     }
@@ -665,13 +678,14 @@ export class McpManagerBridgeService {
         const parsed = parseStandaloneRowsFromPatchYaml(raw);
         for (const row of parsed.inserted) {
           const existing = byId.get(row.id);
+          const patchDisabled = parsed.disabledOverrides.has(row.id)
+            ? parsed.disabledOverrides.get(row.id)!
+            : row.disabled;
           byId.set(row.id, {
             ...(existing ?? row),
             ...row,
             userInserted: true,
-            disabled: parsed.disabledOverrides.has(row.id)
-              ? parsed.disabledOverrides.get(row.id)!
-              : existing?.disabled ?? row.disabled,
+            disabled: patchDisabled,
           });
         }
         for (const [id, disabled] of parsed.disabledOverrides) {
@@ -686,7 +700,7 @@ export class McpManagerBridgeService {
     return [...byId.values()];
   }
 
-  /** Safely toggle or remove a standalone `dsh-mcp-client` row in `cordis.patch.yml`. */
+  /** Safely toggle or remove a standalone `dsh-mcp-client` row in `cordis.patch.yml` and reconcile live. */
   private async editProfilePatchForStandalone(
     entryId: string,
     action: 'toggle' | 'remove',
@@ -698,19 +712,33 @@ export class McpManagerBridgeService {
       throw new Error('No profile patch path is available to modify standalone MCP entries.');
     }
 
-    const before = existsSync(patchPath) ? await fs.readFile(patchPath, 'utf8') : '[]\n';
-    const nextYaml = transformStandalonePatchYaml(before, entryId, action, enabled);
-    const tmpPath = `${patchPath}.${process.pid}.${Date.now()}.tmp`;
-    await fs.writeFile(tmpPath, nextYaml, { encoding: 'utf8', mode: 0o600 });
-    try {
-      await fs.rename(tmpPath, patchPath);
-    } catch {
-      await fs.writeFile(patchPath, nextYaml, { encoding: 'utf8', mode: 0o600 });
-      await fs.rm(tmpPath, { force: true }).catch(() => undefined);
-    }
+    const hmr = getOptionalService(this.ctx, 'hmr');
+    const run = async (): Promise<void> => {
+      const before = existsSync(patchPath) ? await fs.readFile(patchPath, 'utf8') : '[]\n';
+      const nextYaml = transformStandalonePatchYaml(before, entryId, action, enabled);
+      await writePatchFileAtomic(patchPath, nextYaml);
 
-    // Trigger live Cordis reload if `@deepseek-ai/dsh-app-boot` is reachable.
-    await this.reconcileProfileBestEffort(profile);
+      if (hmr && typeof hmr.reconcileProfile === 'function') {
+        try {
+          const requiredIds = action === 'toggle' && enabled ? [entryId] : [];
+          await hmr.reconcileProfile(requiredIds);
+        } catch (error) {
+          await writePatchFileAtomic(patchPath, before).catch(() => undefined);
+          await hmr.reconcileProfile([]).catch(() => undefined);
+          throw error;
+        }
+        return;
+      }
+
+      // Fallback when HMR is not active (e.g. custom host exposing `@deepseek-ai/dsh-app-boot`).
+      await this.reconcileProfileBestEffort(profile);
+    };
+
+    if (hmr && typeof hmr.runExclusive === 'function') {
+      await hmr.runExclusive(run);
+    } else {
+      await run();
+    }
   }
 
   private async reconcileProfileBestEffort(profile: any): Promise<void> {
@@ -792,51 +820,57 @@ export function transformStandalonePatchYaml(
 
   let touchedInsertedRow = false;
 
+  // Pass 1: Update any matching row inside an `- insert:` block first so we know whether it is user-inserted.
   for (let i = rootSeq.items.length - 1; i >= 0; i -= 1) {
     const item = rootSeq.items[i];
     if (!isMap(item)) continue;
     const itemMap = item as YAMLMap<unknown, unknown>;
 
     const insertNode = itemMap.get('insert', true);
-    if (isSeq(insertNode)) {
-      const insertSeq = insertNode as YAMLSeq<unknown>;
-      for (let j = insertSeq.items.length - 1; j >= 0; j -= 1) {
-        const row = insertSeq.items[j];
-        if (!isMap(row)) continue;
-        const rowMap = row as YAMLMap<unknown, unknown>;
-        if (rowMap.get('id') !== entryId) continue;
-        touchedInsertedRow = true;
-        if (action === 'remove') {
-          insertSeq.delete(j);
-        } else if (enabled) {
-          rowMap.delete('disabled');
-        } else {
-          rowMap.set('disabled', true);
-        }
-      }
-      if (action === 'remove' && insertSeq.items.length === 0 && itemMap.items.length === 1) {
-        rootSeq.delete(i);
-      }
-      continue;
-    }
-
-    if (itemMap.get('id') === entryId) {
+    if (!isSeq(insertNode)) continue;
+    const insertSeq = insertNode as YAMLSeq<unknown>;
+    for (let j = insertSeq.items.length - 1; j >= 0; j -= 1) {
+      const row = insertSeq.items[j];
+      if (!isMap(row)) continue;
+      const rowMap = row as YAMLMap<unknown, unknown>;
+      if (rowMap.get('id') !== entryId) continue;
+      touchedInsertedRow = true;
       if (action === 'remove') {
-        rootSeq.delete(i);
-      } else if (touchedInsertedRow) {
-        // Remove redundant top-level disabled override when we updated the inserted row directly.
-        itemMap.delete('disabled');
-        if (itemMap.items.length <= Number(itemMap.has('id')) + Number(itemMap.has('name'))) {
-          rootSeq.delete(i);
-        }
+        insertSeq.delete(j);
       } else if (enabled) {
-        itemMap.delete('disabled');
-        if (itemMap.items.length <= Number(itemMap.has('id')) + Number(itemMap.has('name'))) {
-          rootSeq.delete(i);
-        }
+        rowMap.delete('disabled');
       } else {
-        itemMap.set('disabled', true);
+        rowMap.set('disabled', true);
       }
+    }
+    if (action === 'remove' && insertSeq.items.length === 0 && itemMap.items.length === 1) {
+      rootSeq.delete(i);
+    }
+  }
+
+  // Pass 2: Clean up or update top-level `- id: <entryId>` override rows.
+  for (let i = rootSeq.items.length - 1; i >= 0; i -= 1) {
+    const item = rootSeq.items[i];
+    if (!isMap(item)) continue;
+    const itemMap = item as YAMLMap<unknown, unknown>;
+    if (itemMap.has('insert')) continue;
+    if (itemMap.get('id') !== entryId) continue;
+
+    if (action === 'remove') {
+      rootSeq.delete(i);
+    } else if (touchedInsertedRow) {
+      // Remove redundant top-level disabled override when we updated the inserted row directly.
+      itemMap.delete('disabled');
+      if (itemMap.items.length <= Number(itemMap.has('id')) + Number(itemMap.has('name'))) {
+        rootSeq.delete(i);
+      }
+    } else if (enabled) {
+      itemMap.delete('disabled');
+      if (itemMap.items.length <= Number(itemMap.has('id')) + Number(itemMap.has('name'))) {
+        rootSeq.delete(i);
+      }
+    } else {
+      itemMap.set('disabled', true);
     }
   }
 
@@ -928,6 +962,17 @@ function normalizeRuntimeStatus(
       return liveToolCount > 0
         ? { state: 'connected', toolCount: liveToolCount }
         : { state: 'connecting', attempt: 0 };
+  }
+}
+
+async function writePatchFileAtomic(patchPath: string, content: string): Promise<void> {
+  const tmpPath = `${patchPath}.${process.pid}.${Date.now()}.tmp`;
+  await fs.writeFile(tmpPath, content, { encoding: 'utf8', mode: 0o600 });
+  try {
+    await fs.rename(tmpPath, patchPath);
+  } catch {
+    await fs.writeFile(patchPath, content, { encoding: 'utf8', mode: 0o600 });
+    await fs.rm(tmpPath, { force: true }).catch(() => undefined);
   }
 }
 

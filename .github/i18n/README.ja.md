@@ -51,7 +51,7 @@
 | **ポリシー＆解析エンジン** | `src/core/policy.ts` + `frontmatter.ts` + `mcp-validate.ts` | クロスプラットフォーム正規化パス、`fs:<baseDir>:<name>` スキルキー、最長祖先一致ワークスペース上書き、`SKILL.md` 検証、秘匿ヘッダーのマスク（`${credential:...}` 保持）、障害分類、JSON インポート |
 | **ホスト側スキル制御** | `src/host/skill-manager.ts` + `store.ts` | `ctx.effect` 経由で `ctx.skills.snapshot`/`list`/`get` を安全にラップし、空の同期プロバイダで `control.invalidate()` を発火。`.dsh/skills` / `.agents/skills` / プリセットを走査し、`lstat` によるリンク安全削除とアトミック保存を実行 |
 | **MCP ブリッジ＆ライブ疎通** | `src/host/mcp-manager.ts` + `mcp-probe.ts` | `mcp-manager` 管理対象と `cordis.patch.yml` の独立 `dsh-mcp-client` を統合管理。3 段階プローブ（`mcpManager.probe` → `dsh-mcp-client` → ネイティブ JSON-RPC 2.0 HTTP JSON/SSE & Stdio） |
-| **ネイティブ 2 設定ページ＆コマンド** | `src/client/SkillsSettingsPage.tsx` + `McpSettingsPage.tsx` + `src/host/rpc.ts` | 設定ナビゲーションに「スキル（order 24）」と「MCP サーバー（order 25）」を登録。Owner 権限検証付き `dshSkillManager` RPC と `/skill-manager` コマンドを提供 |
+| **ネイティブ 2 設定ページ＆コマンド** | `src/client/SkillsSettingsPage.tsx` + `McpSettingsPage.tsx` + `src/host/rpc.ts` | 設定ナビゲーションに「スキル（order 24）」と「MCP サーバー（order 25）」を登録。Owner 権限検証付き `dshSkillManager` RPC と コマンドを提供 |
 
 <img alt="02" src="../assets/route-02.svg" width="100%" />
 

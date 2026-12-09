@@ -4,10 +4,6 @@
     "description": "Fügt zwei Einstellungsseiten (Skills & MCP-Server) in DeepSeek Harness hinzu: globale und arbeitsbereichsspezifische Skill-Steuerung, sichere Deinstallation und MCP-Verbindungstests",
     "detail": "docs/DETAIL.md"
   },
-  "command": {
-    "label": "Skills & MCP Manager",
-    "description": "Skills, Arbeitsbereich-Überschreibungen und MCP-Konnektivität prüfen"
-  },
   "settings": {
     "skillsNav": "Skills",
     "mcpNav": "MCP-Server"

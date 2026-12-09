@@ -51,7 +51,7 @@ Un **plugin de gestión de Skills y servidores MCP** para **DeepSeek Harness (DS
 | **Políticas y análisis** | `src/core/policy.ts` + `frontmatter.ts` + `mcp-validate.ts` | Normalización de rutas multiplataforma, claves `fs:<baseDir>:<name>`, precedencia por workspace, validación YAML de `SKILL.md`, enmascarado de secretos (preservando `${credential:...}`), clasificación de fallos e importación JSON |
 | **Gobierno de Skills** | `src/host/skill-manager.ts` + `store.ts` | Envuelve `ctx.skills.snapshot`/`list`/`get` vía `ctx.effect`, invalida el registro en vivo, descubre `.dsh/skills` / `.agents/skills` / presets y protege symlinks con `lstat` |
 | **Puente MCP y sonda en vivo** | `src/host/mcp-manager.ts` + `mcp-probe.ts` | Unifica servidores gestionados (`mcp-manager`) y entradas independientes (`dsh-mcp-client`) en `cordis.patch.yml`; sonda de 3 niveles hasta JSON-RPC 2.0 directo (HTTP JSON/SSE y Stdio) |
-| **Páginas nativas y comando** | `src/client/SkillsSettingsPage.tsx` + `McpSettingsPage.tsx` + `src/host/rpc.ts` | Monta **Skills** (`order: 24`) y **Servidores MCP** (`order: 25`), RPC `dshSkillManager` protegido para propietario y comando `/skill-manager` |
+| **Páginas nativas** | `src/client/SkillsSettingsPage.tsx` + `McpSettingsPage.tsx` + `src/host/rpc.ts` | Monta **Skills** (`order: 24`) y **Servidores MCP** (`order: 25`), RPC `dshSkillManager` protegido para propietario y comando |
 
 <img alt="02" src="../assets/route-02.svg" width="100%" />
 

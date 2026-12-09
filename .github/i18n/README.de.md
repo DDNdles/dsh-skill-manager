@@ -51,7 +51,7 @@ Ein **Skills- und MCP-Server-Verwaltungsplugin** für **DeepSeek Harness (DSH)**
 | **Policy & Parsing** | `src/core/policy.ts` + `frontmatter.ts` + `mcp-validate.ts` | Plattformübergreifende Pfadnormalisierung, `fs:<baseDir>:<name>`-Schlüssel, Workspace-Override-Auflösung, `SKILL.md`-Validierung, Secret-Maskierung (mit `${credential:...}`-Erhalt), Fehlerklassifizierung und JSON-Import |
 | **Host-Skill-Steuerung** | `src/host/skill-manager.ts` + `store.ts` | Kapselt `ctx.skills.snapshot`/`list`/`get` über `ctx.effect`, invalidiert per Sync-Provider, scannt `.dsh/skills` / `.agents/skills` / Presets und schützt Symlinks/Junctions über `lstat` |
 | **MCP-Bridge & Live-Probe** | `src/host/mcp-manager.ts` + `mcp-probe.ts` | Vereint `mcp-manager`-Einträge und eigenständige `dsh-mcp-client`-Zeilen aus `cordis.patch.yml`; 3-stufige Prüfung (`mcpManager.probe` → `dsh-mcp-client` → natives JSON-RPC 2.0 HTTP JSON/SSE + Stdio) |
-| **Zwei Einstellungsseiten & Befehl** | `src/client/SkillsSettingsPage.tsx` + `McpSettingsPage.tsx` + `src/host/rpc.ts` | Registriert **Skills** (`order: 24`) und **MCP-Server** (`order: 25`), abgesichert durch Owner-Prüfung im `dshSkillManager`-RPC, ergänzt um `/skill-manager` |
+| **Zwei Einstellungsseiten** | `src/client/SkillsSettingsPage.tsx` + `McpSettingsPage.tsx` + `src/host/rpc.ts` | Registriert **Skills** (`order: 24`) und **MCP-Server** (`order: 25`), abgesichert durch Owner-Prüfung im `dshSkillManager`-RPC |
 
 <img alt="02" src="../assets/route-02.svg" width="100%" />
 

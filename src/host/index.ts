@@ -2,7 +2,6 @@ import os from 'node:os';
 import path from 'node:path';
 import Schema from '@deepseek-ai/schemastery';
 import { resolveAgentsHome, resolveDshHome } from '@deepseek-ai/dsh-home-paths';
-import { registerSkillManagerCommand } from './command.js';
 import { getOptionalService } from './cordis-util.js';
 import { McpManagerBridgeService } from './mcp-manager.js';
 import { SkillManagerRpcService } from './rpc.js';
@@ -64,12 +63,6 @@ export function apply(ctx: any, config: SkillManagerPluginConfig = {}) {
 
   // Expose Host<->Client Typert RPC service (`dshSkillManager`).
   new SkillManagerRpcService(ctx, skillManager, mcpManager);
-
-  // Optional `/skill-manager` slash command when commands service is present.
-  ctx.effect(
-    () => registerSkillManagerCommand(ctx, skillManager, mcpManager),
-    'dsh-skill-manager: /skill-manager command',
-  );
 
   getOptionalService(ctx, 'logger')?.info?.(
     `[dsh-skill-manager] active (skills=${skillManager.dshSkillsDir}, dataDir=${dataDir})`,

@@ -4,10 +4,6 @@
     "description": "在 DeepSeek Harness 设置页提供独立的「技能」与「MCP 服务器」双管理页：支持全局与分工作区独立开启/关闭技能、安全卸载、新建技能，以及 MCP 实时状态监控、增删改查与一键连通性探测",
     "detail": "docs/DETAIL.zh.md"
   },
-  "command": {
-    "label": "技能与 MCP 管理",
-    "description": "查看技能、工作区覆盖与 MCP 服务器状态，或一键测试 MCP 连通性"
-  },
   "settings": {
     "skillsNav": "技能",
     "mcpNav": "MCP 服务器"

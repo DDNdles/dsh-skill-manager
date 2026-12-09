@@ -4,10 +4,6 @@
     "description": "Añade dos páginas en Configuración de DeepSeek Harness (Skills y Servidores MCP) con control por espacio de trabajo, desinstalación segura y prueba de conectividad MCP en vivo",
     "detail": "docs/DETAIL.md"
   },
-  "command": {
-    "label": "Gestor de Skills y MCP",
-    "description": "Inspeccionar skills, ajustes por espacio de trabajo y conectividad MCP"
-  },
   "settings": {
     "skillsNav": "Skills",
     "mcpNav": "Servidores MCP"
