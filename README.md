@@ -34,7 +34,7 @@
 </p>
 </div>
 
-面向 **DeepSeek Harness (DSH)** 的**技能（Skills）与 MCP 服务器管理插件**。在 DSH 设置页中原生提供两个独立页面——**设置 → 技能**与**设置 → MCP 服务器**，支持按工作区独立启用/禁用技能、软链安全的二次确认卸载、畸形 `SKILL.md` 诊断、以及针对 Streamable HTTP（JSON / SSE）与 Stdio 的 MCP 实时连通性探活与统一纳管。
+面向 **DeepSeek Harness (DSH)** 的**技能（Skills）与 MCP 服务器管理插件**。在 DSH 设置页中原生提供两个独立页面——**设置 → 技能**与**设置 → MCP 服务器**，支持按工作区独立启用/禁用技能、软链安全的二次确认卸载、畸形 `SKILL.md` 诊断、以及针对 Streamable HTTP（JSON / SSE）与 Stdio 的 MCP 实时连通性探活、失败后自动重试与统一纳管。
 
 <p align="center">
   <img alt="技能与 MCP 设置双页预览" src="docs/preview.zh.svg" width="100%" />

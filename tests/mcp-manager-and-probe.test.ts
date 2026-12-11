@@ -478,10 +478,16 @@ describe('McpManagerBridgeService unified managed + standalone YAML management',
     const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'dsm-mcp-autoprobe-'));
     const patchPath = path.join(tmpDir, 'cordis.patch.yml');
 
+    let serverReady = false;
     const mockServer = http.createServer((req, res) => {
       const chunks: Buffer[] = [];
       req.on('data', (chunk) => chunks.push(chunk));
       req.on('end', () => {
+        if (!serverReady) {
+          res.writeHead(503);
+          res.end('starting');
+          return;
+        }
         const body = chunks.length > 0 ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {};
         if (body.method === 'notifications/initialized') {
           res.writeHead(202);
@@ -532,7 +538,8 @@ describe('McpManagerBridgeService unified managed + standalone YAML management',
       'utf8',
     );
 
-    let exposeStuckConnecting = false;
+    let runtimeState: 'connecting' | 'failed' = 'connecting';
+    let exposeRuntimeStatus = false;
     const loaderEntry = {
       options: {
         id: 'magpie-mcp-magpie',
@@ -546,10 +553,10 @@ describe('McpManagerBridgeService unified managed + standalone YAML management',
       disabled: false,
       fiber: { state: 2 },
       get moduleNamespace() {
-        return exposeStuckConnecting
+        return exposeRuntimeStatus
           ? {
               connectionStatusOf: () => ({
-                current: () => ({ state: 'connecting', attempt: 0 }),
+                current: () => ({ state: runtimeState, attempt: 0 }),
               }),
             }
           : {};
@@ -572,16 +579,25 @@ describe('McpManagerBridgeService unified managed + standalone YAML management',
 
     try {
       const bridge = new McpManagerBridgeService(fakeCtx);
-      // 1. Legacy dsh-mcp-client without connectionStatusOf auto-probes and settles immediately to connected
+      // 1. Legacy dsh-mcp-client without connectionStatusOf auto-probes and records an unavailable server.
       const catalog = await bridge.listServers();
       const magpie = catalog.servers.find((s) => s.id === 'profile:magpie-mcp-magpie')!;
       expect(magpie.enabled).toBe(true);
-      expect(magpie.status.state).toBe('connected');
-      expect(magpie.status.toolCount).toBe(2);
-      expect(magpie.lastProbe?.ok).toBe(true);
+      expect(magpie.status.state).toBe('failed');
+      expect(magpie.lastProbe?.ok).toBe(false);
 
-      // 2. Even if runtime status reports stuck `connecting`, manual probe returns updated catalog with `connected`
-      exposeStuckConnecting = true;
+      // 2. A server that comes online after the initial failure is re-probed and recovers.
+      serverReady = true;
+      exposeRuntimeStatus = true;
+      runtimeState = 'failed';
+      const failed = await bridge.listServers();
+      expect(failed.servers.find((s) => s.id === 'profile:magpie-mcp-magpie')?.status.state).toBe('failed');
+      const refreshed = await bridge.listServers({ refresh: true });
+      const recovered = refreshed.servers.find((s) => s.id === 'profile:magpie-mcp-magpie')!;
+      expect(recovered.status.state).toBe('connected');
+      expect(recovered.status.toolCount).toBe(2);
+
+      // 3. Explicit probes also reconcile the runtime status.
       const probed = await bridge.probeServerById('profile:magpie-mcp-magpie', 5000);
       expect(probed.probe.ok).toBe(true);
       const afterProbe = probed.catalog.servers.find((s) => s.id === 'profile:magpie-mcp-magpie')!;

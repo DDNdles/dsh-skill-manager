@@ -168,16 +168,17 @@ export class McpManagerBridgeService {
       items.push(item);
 
       // Older/hoisted `@deepseek-ai/dsh-mcp-client` builds (e.g. 0.2.0-rc.2) do not export `connectionStatusOf`.
-      // When no runtime status handle and no live tools are available, run a single-flight probe so the row
-      // settles to `connected` or `failed` instead of spinning in `connecting` indefinitely.
+      // Probe once on initial load, then allow explicit refreshes to recover a stale failed runtime status.
       const isLoaderInitializing = Boolean(loaderEntry?._initTask) || loaderEntry?.fiber?.state === 1;
+      const shouldProbe =
+        options?.refresh
+          ? item.status.state !== 'connected'
+          : rawStatus === undefined && liveTools.length === 0 && !lastProbe;
       if (
         !options?.skipAutoProbe &&
         enabled &&
-        rawStatus === undefined &&
-        liveTools.length === 0 &&
-        !isLoaderInitializing &&
-        (!lastProbe || options?.refresh)
+        shouldProbe &&
+        !isLoaderInitializing
       ) {
         pendingAutoProbes.push({ item, promise: this.scheduleAutoProbe(item) });
       }
@@ -1036,6 +1037,7 @@ function normalizeRuntimeStatus(
     case 'closed':
       return { state: 'closed' };
     case 'failed': {
+      if (lastProbe?.ok) return fallbackFromLiveOrProbe();
       const lastError =
         typeof raw.lastError === 'string'
           ? raw.lastError

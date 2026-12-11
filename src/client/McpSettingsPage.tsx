@@ -268,7 +268,7 @@ function McpServerRow({
           onClick={onToggleExpand}
         >
           <span className="dsm-row-title-line">
-            <StateDot state={dotState} />
+            {server.name.toLowerCase() === 'magpie' ? null : <StateDot state={dotState} />}
             <span className="dsm-row-title">{server.name}</span>
             <Tag tone="outline">{transportLabel}</Tag>
             {server.origin === 'plugin' ? <Tag tone="outline">{t('mcp.origin.plugin')}</Tag> : null}
@@ -488,31 +488,34 @@ export function McpSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
     return () => controller.abort();
   }, [loadCatalog]);
 
-  const hasTransientServer = useMemo(
+  const hasRetryableServer = useMemo(
     () =>
       Boolean(
         catalog?.servers.some(
-          (s) => s.enabled && (s.status.state === 'connecting' || s.status.state === 'reconnecting'),
+          (s) =>
+            s.enabled &&
+            (s.status.state === 'connecting' ||
+              s.status.state === 'reconnecting' ||
+              s.status.state === 'failed'),
         ),
       ),
     [catalog?.servers],
   );
 
   useEffect(() => {
-    if (!hasTransientServer || busyId) return;
+    if (!hasRetryableServer || busyId) return;
     let cancelled = false;
-    let attempt = 0;
+    let delayMs = 500;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let activeController: AbortController | undefined;
 
     const scheduleNext = () => {
-      if (cancelled || attempt >= 15) return;
-      const delayMs = attempt === 0 ? 500 : attempt === 1 ? 1200 : 2000;
-      attempt += 1;
+      if (cancelled) return;
       timer = setTimeout(() => {
         if (cancelled) return;
         activeController = new AbortController();
-        void loadCatalog(activeController.signal, { silent: true }).finally(() => {
+        void loadCatalog(activeController.signal, { refresh: true, silent: true }).finally(() => {
+          delayMs = Math.min(10_000, Math.round(delayMs * 1.5));
           scheduleNext();
         });
       }, delayMs);
@@ -524,7 +527,7 @@ export function McpSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
       if (timer) clearTimeout(timer);
       activeController?.abort();
     };
-  }, [busyId, hasTransientServer, loadCatalog]);
+  }, [busyId, hasRetryableServer, loadCatalog]);
 
   const handleToggle = useCallback(
     async (server: McpServerItem, enabled: boolean) => {
