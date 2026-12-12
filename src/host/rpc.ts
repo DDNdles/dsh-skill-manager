@@ -88,7 +88,7 @@ export class SkillManagerRpcService extends TypertRemoteService {
     try {
       switch (endpoint) {
         case 'listMarketSkills':
-          return await this.skillMarket.list();
+          return await this.skillMarket.list({ refresh: payload.refresh === true, signal });
         case 'installMarketSkill':
           return await this.skillMarket.install(typeof payload.id === 'string' ? payload.id : '', signal);
         case 'listMarketRepositories':

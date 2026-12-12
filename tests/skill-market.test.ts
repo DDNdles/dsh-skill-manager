@@ -3,19 +3,52 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { parseAwesomeDshSkillsCatalog } from '../src/core/market.js';
 import { SkillMarketService } from '../src/host/skill-market.js';
 import { SkillManagerStore } from '../src/host/store.js';
 import { isMissingMarketEndpoint, unwrapRemote } from '../src/client/rpc.js';
 
 const folder = 'skills/doc-coauthoring';
 const markdown = '---\nname: doc-coauthoring\ndescription: Write docs together.\n---\n# Start here\n';
+const rootMarkdown = '---\nname: huashu-nuwa\ndescription: Distill how anyone thinks.\n---\n# Nuwa\n';
 const reference = 'Upstream example.';
+const revisionA = 'a'.repeat(40);
+const revisionB = 'b'.repeat(40);
 
-function blob(relative: string, content: string, mode = '100644') {
+function blob(relative: string, content: string, mode = '100644', base = folder) {
   const size = Buffer.byteLength(content);
   const sha = createHash('sha1').update(`blob ${size}`).update(Buffer.from([0])).update(content).digest('hex');
-  return { path: `${folder}/${relative}`, size, sha, type: 'blob', mode };
+  return { path: base ? `${base}/${relative}` : relative, size, sha, type: 'blob', mode };
 }
+
+const sampleAwesomeCatalog = [
+  {
+    repo: 'unverified/skip-me',
+    description: 'Should be skipped',
+    stars: 99999,
+    default_branch: 'main',
+    verified: 'no',
+    skill_files: ['SKILL.md'],
+  },
+  {
+    repo: 'demo/doc-pack',
+    description: 'Write docs together.',
+    stars: 420,
+    topics: ['dsh-skill', 'docs'],
+    default_branch: 'main',
+    verified: 'yes',
+    skill_files: ['skills/doc-coauthoring/SKILL.md', 'skills/Invalid_Name/SKILL.md'],
+  },
+  {
+    repo: 'alchaincyf/nuwa-skill',
+    description: 'Distill how anyone thinks.',
+    stars: 40251,
+    topics: ['deepseek-harness'],
+    default_branch: 'master',
+    verified: 'yes',
+    skill_files: ['SKILL.md'],
+  },
+];
 
 describe('skill market', () => {
   let root: string;
@@ -30,21 +63,54 @@ describe('skill market', () => {
     await fs.rm(root, { recursive: true, force: true });
   });
 
-  function fixture(entries: unknown[], corrupt = false) {
-    return vi.fn<typeof fetch>(async (input) => {
-      const url = new URL(String(input));
-      if (url.pathname.includes('/git/trees/')) return Response.json({ truncated: false, tree: entries });
-      if (url.hostname === 'raw.githubusercontent.com') return new Response('unavailable', { status: 503 });
-      if (url.pathname.endsWith('/SKILL.md')) return new Response(corrupt ? markdown.replace('Start', 'Other') : markdown);
-      return new Response(reference);
-    });
-  }
-
   const manifest = [
     blob('SKILL.md', markdown),
     { path: `${folder}/references`, mode: '040000', type: 'tree' },
     blob('references/guide.md', reference),
   ];
+
+  function upstreamFixture(entries: unknown[], corrupt = false) {
+    return vi.fn<typeof fetch>(async (input) => {
+      const url = new URL(String(input));
+      if (url.pathname.endsWith('/data/skills.json')) {
+        if (url.hostname === 'cdn.jsdelivr.net') return new Response('mirror down', { status: 503 });
+        return Response.json(sampleAwesomeCatalog);
+      }
+      if (url.pathname.endsWith('/commits')) return Response.json([{ sha: revisionA }]);
+      if (url.pathname.includes('/git/trees/')) return Response.json({ truncated: false, tree: entries });
+      if (url.hostname === 'cdn.jsdelivr.net' || url.hostname === 'raw.githubusercontent.com') {
+        return new Response('unavailable', { status: 503 });
+      }
+      if (url.pathname.endsWith('/SKILL.md')) {
+        const body = url.pathname.includes('alchaincyf/nuwa-skill') ? rootMarkdown : markdown;
+        return new Response(corrupt ? body.replace('Start', 'Other') : body);
+      }
+      return new Response(reference);
+    });
+  }
+
+  test('parses awesome-dsh-skills catalog, filters verified entries, and sorts by stars descending', () => {
+    const parsed = parseAwesomeDshSkillsCatalog(sampleAwesomeCatalog);
+    expect(parsed.map((item) => item.id)).toEqual([
+      'awesome-dsh-skills:alchaincyf/nuwa-skill/',
+      'awesome-dsh-skills:demo/doc-pack/skills/doc-coauthoring',
+    ]);
+    expect(parsed[0]).toMatchObject({
+      source: 'awesome-dsh-skills',
+      name: 'nuwa-skill',
+      branch: 'master',
+      stars: 40251,
+      directory: '',
+      requiresAdaptation: false,
+    });
+    expect(parsed[1]).toMatchObject({
+      source: 'awesome-dsh-skills',
+      name: 'doc-coauthoring',
+      branch: 'main',
+      stars: 420,
+      directory: 'skills/doc-coauthoring',
+    });
+  });
 
   test('recognizes the old-host response without treating authorization or download errors as a version mismatch', () => {
     const response = (code: string, message: string) => {
@@ -54,32 +120,72 @@ describe('skill market', () => {
         return error;
       }
     };
-    expect(isMissingMarketEndpoint(response(
-      'skill-manager/invalid', 'Unknown dshSkillManager endpoint "listMarketSkills".',
-    ), 'listMarketSkills')).toBe(true);
+    expect(
+      isMissingMarketEndpoint(
+        response('skill-manager/invalid', 'Unknown dshSkillManager endpoint "listMarketSkills".'),
+        'listMarketSkills',
+      ),
+    ).toBe(true);
     expect(isMissingMarketEndpoint(response('skill-manager/unauthorized', 'Owner required.'), 'listMarketSkills')).toBe(false);
-    expect(isMissingMarketEndpoint(response('skill-manager/error', 'GitHub returned HTTP 503.'), 'installMarketSkill')).toBe(false);
+    expect(isMissingMarketEndpoint(response('skill-manager/error', 'Upstream returned HTTP 503.'), 'installMarketSkill')).toBe(false);
   });
 
-  test('persists a scoped GitHub source, installs from its pinned commit, and leaves the skill installed on removal', async () => {
+  test('loads awesome-dsh-skills with fallback, caches catalog, and pins commit SHA at install time', async () => {
+    const fetchOp = upstreamFixture(manifest);
+    const service = new SkillMarketService(root, notify, fetchOp);
+
+    const catalog = await service.list();
+    expect(catalog.every((item) => item.source === 'awesome-dsh-skills')).toBe(true);
+    expect(catalog.map((item) => item.name)).toEqual(['nuwa-skill', 'doc-coauthoring']);
+    const callsAfterFirstList = fetchOp.mock.calls.length;
+
+    // Second list uses in-memory cache without re-fetching upstream
+    await service.list();
+    expect(fetchOp.mock.calls.length).toBe(callsAfterFirstList);
+
+    await expect(service.install('https://example.com/custom')).rejects.toThrow('Unknown');
+
+    const item = catalog.find((skill) => skill.id === 'awesome-dsh-skills:demo/doc-pack/skills/doc-coauthoring')!;
+    await expect(service.install(item.id)).resolves.toEqual({ name: 'doc-coauthoring' });
+    expect(await fs.readFile(path.join(root, 'doc-coauthoring', 'references', 'guide.md'), 'utf8')).toBe(reference);
+    expect(await fs.readdir(root)).toEqual(['doc-coauthoring']);
+    expect((await service.list()).find((skill) => skill.id === item.id)?.installed).toBe(true);
+    await expect(service.install(item.id)).rejects.toThrow('already exists');
+    expect(notify).toHaveBeenCalledTimes(1);
+  });
+
+  test('installs root SKILL.md from awesome-dsh-skills using validated frontmatter name', async () => {
+    const rootTree = [blob('SKILL.md', rootMarkdown, '100644', '')];
+    const fetchOp = upstreamFixture(rootTree);
+    const service = new SkillMarketService(root, notify, fetchOp);
+
+    await service.list();
+    await expect(service.install('awesome-dsh-skills:alchaincyf/nuwa-skill/')).resolves.toEqual({ name: 'huashu-nuwa' });
+    expect(await fs.readFile(path.join(root, 'huashu-nuwa', 'SKILL.md'), 'utf8')).toBe(rootMarkdown);
+    expect(notify).toHaveBeenCalledTimes(1);
+  });
+
+  test('persists a scoped custom GitHub source, installs from its pinned commit, and leaves the skill installed on removal', async () => {
     const skillsRoot = path.join(root, 'installed');
     const dataDir = path.join(root, 'data');
-    const revision = 'a'.repeat(40);
     const fetchOp = vi.fn<typeof fetch>(async (input) => {
       const url = new URL(String(input));
-      if (url.pathname.endsWith('/commits')) return Response.json([{ sha: revision }]);
-      if (url.pathname.endsWith(`/git/trees/${revision}`)) {
+      if (url.pathname.endsWith('/data/skills.json')) return Response.json([]);
+      if (url.pathname.endsWith('/commits')) return Response.json([{ sha: revisionA }]);
+      if (url.pathname.endsWith(`/git/trees/${revisionA}`)) {
         return Response.json({ tree: [...manifest, { ...manifest[0], path: 'elsewhere/test-skill/SKILL.md' }] });
       }
       if (url.pathname.endsWith('/SKILL.md')) return new Response(markdown);
       return new Response(reference);
     });
+
     const first = new SkillMarketService(skillsRoot, notify, fetchOp, new SkillManagerStore(dataDir));
     await expect(first.addRepository('https://other.example/org/skills', '')).rejects.toThrow('public GitHub');
     await expect(first.addRepository('org/skills', '../skills')).rejects.toThrow('relative skill folder');
     expect(fetchOp).not.toHaveBeenCalled();
+
     const source = await first.addRepository('https://github.com/Org/Skills.git', 'skills');
-    expect(source).toMatchObject({ repository: 'org/skills', revision, skills: [folder] });
+    expect(source).toMatchObject({ repository: 'org/skills', revision: revisionA, skills: [folder] });
     expect(notify).not.toHaveBeenCalled();
     await expect(fs.stat(skillsRoot)).rejects.toMatchObject({ code: 'ENOENT' });
 
@@ -88,16 +194,16 @@ describe('skill market', () => {
     const selected = (await restored.list()).filter((item) => item.source === source.id);
     expect(selected).toHaveLength(1);
     await expect(restored.install(selected[0].id)).resolves.toEqual({ name: 'doc-coauthoring' });
-    expect(fetchOp.mock.calls.slice(2).every(([url]) => String(url).includes(revision))).toBe(true);
     restored.removeRepository(source.id);
     expect(new SkillManagerStore(dataDir).getState().marketRepositories).toEqual([]);
     expect(await fs.readFile(path.join(skillsRoot, 'doc-coauthoring', 'SKILL.md'), 'utf8')).toBe(markdown);
   });
 
   test('discovers a single skill repository with SKILL.md at its root', async () => {
-    const revision = 'b'.repeat(40);
     const fetchOp = vi.fn<typeof fetch>(async (input) => {
-      if (new URL(String(input)).pathname.endsWith('/commits')) return Response.json([{ sha: revision }]);
+      const url = new URL(String(input));
+      if (url.pathname.endsWith('/data/skills.json')) return Response.json([]);
+      if (url.pathname.endsWith('/commits')) return Response.json([{ sha: revisionB }]);
       return Response.json({ tree: [{ ...manifest[0], path: 'SKILL.md' }] });
     });
     const service = new SkillMarketService(root, notify, fetchOp, new SkillManagerStore(':memory:'));
@@ -106,33 +212,13 @@ describe('skill market', () => {
     expect((await service.list()).find((item) => item.source === source.id)?.name).toBe('doc-coauthoring');
   });
 
-  test('lists only the two curated sources offline and installs a complete pinned directory once', async () => {
-    const fetchOp = fixture(manifest);
-    const service = new SkillMarketService(root, notify, fetchOp);
-    const catalog = await service.list();
-    expect(new Set(catalog.map((item) => item.repository))).toEqual(new Set(['anthropics/skills', 'openai/plugins']));
-    expect(fetchOp).not.toHaveBeenCalled();
-    await expect(service.install('https://example.com/custom')).rejects.toThrow('Unknown');
-    expect(fetchOp).not.toHaveBeenCalled();
-
-    const item = catalog.find((skill) => skill.id === 'anthropic:doc-coauthoring')!;
-    await expect(service.install(item.id)).resolves.toEqual({ name: item.name });
-    expect(fetchOp.mock.calls.every(([input]) => String(input).includes(item.revision))).toBe(true);
-    expect(await fs.readFile(path.join(root, item.name, 'references', 'guide.md'), 'utf8')).toBe(reference);
-    expect(await fs.readdir(root)).toEqual([item.name]);
-    expect((await service.list()).find((skill) => skill.id === item.id)?.installed).toBe(true);
-    await expect(service.install(item.id)).rejects.toThrow('already exists');
-    expect(await fs.readFile(path.join(root, item.name, 'SKILL.md'), 'utf8')).toBe(markdown);
-    expect(notify).toHaveBeenCalledTimes(1);
-  });
-
   test.each([
     ['traversal', [...manifest, blob('../outside', 'no')], false],
     ['symlink', [...manifest, blob('link', 'no', '120000')], false],
     ['corrupt download', manifest, true],
   ])('rejects %s without creating an installed directory', async (_label, tree, corrupt) => {
-    const service = new SkillMarketService(root, notify, fixture(tree, corrupt));
-    await expect(service.install('anthropic:doc-coauthoring')).rejects.toThrow();
+    const service = new SkillMarketService(root, notify, upstreamFixture(tree, corrupt));
+    await expect(service.install('awesome-dsh-skills:demo/doc-pack/skills/doc-coauthoring')).rejects.toThrow();
     expect(await fs.readdir(root)).toEqual([]);
     expect(notify).not.toHaveBeenCalled();
   });

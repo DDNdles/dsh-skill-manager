@@ -138,7 +138,7 @@
     "addSource": "Ajouter une source",
     "removeSource": "Retirer la source",
     "sourceAdded": "{count} compétences trouvées",
-    "description": "Sélection des dépôts officiels Anthropic et OpenAI. Installation globale sans exécution de scripts ; certaines compétences nécessitent une adaptation à DSH.",
+    "description": "Alimenté par le catalogue quotidien awesome-dsh-skills pour DeepSeek Harness et par des dépôts GitHub publics personnalisés. Installe globalement sans exécuter de scripts.",
     "source": "Source",
     "search": "Rechercher une compétence, une description ou un dépôt…",
     "empty": "Aucune compétence correspondante.",
@@ -146,7 +146,8 @@
     "install": "Installer globalement",
     "installed": "Déjà présente",
     "restartRequired": "Le catalogue est à jour, mais le service DSH utilise encore l’ancienne version. Quittez et relancez DSH pour installer une compétence.",
-    "installDone": "Compétence globale « {name} » installée."
+    "installDone": "Compétence globale « {name} » installée.",
+    "loadMore": "Afficher plus ({count} restants)"
   },
   "mcp": {
     "title": "Serveurs MCP",

@@ -1,6 +1,6 @@
 {
   "name": "dsh-skill-manager",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "private": true,
   "description": "Skills and MCP server manager with per-workspace skill controls and live connectivity probing for DeepSeek Harness",
   "icon": "./icon.svg",

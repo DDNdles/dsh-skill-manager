@@ -138,7 +138,7 @@
     "addSource": "提供元を追加",
     "removeSource": "提供元を削除",
     "sourceAdded": "{count} 件のスキルが見つかりました",
-    "description": "Anthropic と OpenAI の公式リポジトリから選定。スクリプトを実行せずグローバルにインストールします。一部のスキルは DSH 向けの調整が必要です。",
+    "description": "毎日更新される DeepSeek Harness 向け awesome-dsh-skills カタログとカスタム公開 GitHub リポジトリに対応。スクリプトを自動実行せずグローバルにインストールします。",
     "source": "提供元",
     "search": "スキル名・説明・リポジトリで検索…",
     "empty": "該当するスキルがありません。",
@@ -146,7 +146,8 @@
     "install": "グローバルにインストール",
     "installed": "既に存在",
     "restartRequired": "マーケットは更新されましたが、DSH ホストは旧バージョンです。インストールするには DSH を完全に終了して開き直してください。",
-    "installDone": "グローバルスキル「{name}」をインストールしました。"
+    "installDone": "グローバルスキル「{name}」をインストールしました。",
+    "loadMore": "さらに表示（残り {count} 件）"
   },
   "mcp": {
     "title": "MCP サーバー管理",

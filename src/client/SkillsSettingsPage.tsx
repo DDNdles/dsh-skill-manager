@@ -23,7 +23,7 @@ import {
   Toast,
   Tooltip,
 } from '@deepseek-ai/dsh-client-ui-primitives';
-import { MARKET_CATALOG, type MarketRepository, type MarketSkill } from '../core/market.js';
+import type { MarketRepository, MarketSkill } from '../core/market.js';
 import type {
   SkillCatalogResponse,
   SkillDetailPayload,
@@ -37,22 +37,32 @@ type SkillPageView = 'installed' | 'market';
 type SkillFilterTab = 'all' | 'workspace' | 'user' | 'builtin' | 'disabled';
 
 const BUILTIN_MARKET_SOURCES: Record<string, string> = {
-  anthropic: 'Anthropic',
-  openai: 'OpenAI',
+  'awesome-dsh-skills': 'awesome-dsh-skills',
 };
+const MARKET_PAGE_SIZE = 50;
 
 function errorMessage(cause: unknown): string {
   return cause instanceof Error ? cause.message : String(cause);
 }
 
 function marketSkillUrl(item: MarketSkill): string {
-  const base = `https://github.com/${item.repository}/tree/${item.revision}`;
   const dir = item.directory
     .split('/')
     .filter(Boolean)
     .map(encodeURIComponent)
     .join('/');
+  if (!dir && !item.revision) {
+    return `https://github.com/${item.repository}`;
+  }
+  const ref = item.revision || item.branch || 'main';
+  const base = `https://github.com/${item.repository}/tree/${encodeURIComponent(ref)}`;
   return dir ? `${base}/${dir}` : base;
+}
+
+function formatStars(stars: number): string {
+  if (stars >= 10_000) return `${Math.round(stars / 1000)}k`;
+  if (stars >= 1000) return `${(stars / 1000).toFixed(1)}k`;
+  return String(stars);
 }
 
 interface ToastNotice {
@@ -284,10 +294,11 @@ export function SkillsSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
   const [marketSources, setMarketSources] = useState<MarketRepository[] | null>(null);
   const [marketLoading, setMarketLoading] = useState(false);
   const [marketLoaded, setMarketLoaded] = useState(false);
-  const [marketReloadSeq, setMarketReloadSeq] = useState(0);
+  const [marketReload, setMarketReload] = useState<{ seq: number; force: boolean }>({ seq: 0, force: false });
   const [marketFilter, setMarketFilter] = useState('all');
   const [marketFilterMenuOpen, setMarketFilterMenuOpen] = useState(false);
   const [marketQuery, setMarketQuery] = useState('');
+  const [marketVisibleCount, setMarketVisibleCount] = useState(MARKET_PAGE_SIZE);
   const [marketLoadError, setMarketLoadError] = useState('');
   const [marketActionError, setMarketActionError] = useState('');
   const [staleHost, setStaleHost] = useState(false);
@@ -301,8 +312,8 @@ export function SkillsSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
     setToast({ seq: Date.now(), text, tone });
   }, []);
 
-  const refreshMarket = useCallback(() => {
-    setMarketReloadSeq((seq) => seq + 1);
+  const refreshMarket = useCallback((force = false) => {
+    setMarketReload((current) => ({ seq: current.seq + 1, force }));
   }, []);
 
   const loadCatalog = useCallback(
@@ -343,7 +354,7 @@ export function SkillsSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
     setMarketLoading(true);
     setMarketLoadError('');
     void Promise.all([
-      rpc<MarketSkill[]>(ctx, 'listMarketSkills', {}, signal),
+      rpc<MarketSkill[]>(ctx, 'listMarketSkills', marketReload.force ? { refresh: true } : {}, signal),
       rpc<MarketRepository[]>(ctx, 'listMarketRepositories', {}, signal),
     ]).then(
       ([skills, customSources]) => {
@@ -370,7 +381,7 @@ export function SkillsSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
       },
     );
     return () => controller.abort();
-  }, [activeView, ctx, marketLoaded, marketReloadSeq]);
+  }, [activeView, ctx, marketLoaded, marketReload]);
 
   const activeWorkspace = useMemo(
     () => catalog?.workspaces.find((w) => w.path === selectedWorkspace) ?? null,
@@ -570,7 +581,9 @@ export function SkillsSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
         const result = await rpc<{ name: string }>(ctx, 'installMarketSkill', { id: item.id });
         setMarketItems(
           (current) =>
-            current?.map((skill) => (skill.name === result.name ? { ...skill, installed: true } : skill)) ?? null,
+            current?.map((skill) =>
+              skill.id === item.id || skill.name === result.name ? { ...skill, installed: true } : skill,
+            ) ?? null,
         );
         pushToast(t('market.installDone', { name: result.name }));
         refreshMarket();
@@ -651,21 +664,25 @@ export function SkillsSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
     activeMarketFilter === 'all' ? t('skills.filter.all') : (marketSourceNames.get(activeMarketFilter) ?? t('skills.filter.all'));
 
   const visibleMarketSkills = useMemo(() => {
-    const localNames = new Set(
-      (catalog?.skills ?? []).filter((skill) => skill.group === 'user').map((skill) => skill.name),
-    );
-    const list = staleHost
-      ? MARKET_CATALOG.map((skill) => ({ ...skill, installed: localNames.has(skill.name) }))
-      : (marketItems ?? []);
+    const list = staleHost ? [] : (marketItems ?? []);
     const needle = marketQuery.trim().toLowerCase();
     return list.filter((skill) => {
       if (activeMarketFilter !== 'all' && skill.source !== activeMarketFilter) return false;
       if (!needle) return true;
-      return `${skill.name} ${skill.description} ${skill.repository} ${skill.directory}`
+      return `${skill.name} ${skill.description} ${skill.repository} ${skill.directory} ${(skill.topics ?? []).join(' ')}`
         .toLowerCase()
         .includes(needle);
     });
-  }, [activeMarketFilter, catalog?.skills, marketItems, marketQuery, staleHost]);
+  }, [activeMarketFilter, marketItems, marketQuery, staleHost]);
+
+  useEffect(() => {
+    setMarketVisibleCount(MARKET_PAGE_SIZE);
+  }, [activeMarketFilter, marketQuery]);
+
+  const pagedMarketSkills = useMemo(
+    () => visibleMarketSkills.slice(0, marketVisibleCount),
+    [marketVisibleCount, visibleMarketSkills],
+  );
 
   const filterLabel = t(`skills.filter.${filterTab}`);
   const summary = catalog?.summary;
@@ -970,7 +987,7 @@ export function SkillsSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
                   }
                   onClick={() => {
                     setMarketActionError('');
-                    refreshMarket();
+                    refreshMarket(true);
                   }}
                 />
               </Tooltip>
@@ -992,7 +1009,7 @@ export function SkillsSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
                 disabled={marketBusy !== null}
                 onClick={() => {
                   setMarketActionError('');
-                  refreshMarket();
+                  refreshMarket(true);
                 }}
               >
                 {t('common.refresh')}
@@ -1005,45 +1022,70 @@ export function SkillsSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
           ) : visibleMarketSkills.length === 0 ? (
             <div className="dsm-empty">{t('market.empty')}</div>
           ) : (
-            <div className="dsm-list" aria-busy={marketBusy !== null || (marketLoading && marketItems === null)}>
-              {visibleMarketSkills.map((item) => (
-                <div key={item.id} className="dsm-item">
-                  <div className="dsm-row">
-                    <div className="dsm-row-text">
-                      <span className="dsm-row-title-line">
-                        <span className="dsm-row-title">{item.name}</span>
-                        <Tag tone="outline">{marketSourceNames.get(item.source) ?? item.source}</Tag>
-                        {item.requiresAdaptation ? <Tag tone="outline">{t('market.adaptation')}</Tag> : null}
-                      </span>
-                      {item.description ? <span className="dsm-row-desc">{item.description}</span> : null}
-                      <a
-                        className="dsm-market-link dsm-mono"
-                        href={marketSkillUrl(item)}
-                        target="_blank"
-                        rel="noreferrer noopener"
-                      >
-                        {item.repository}@{item.revision.slice(0, 7)}
-                      </a>
-                    </div>
+            <>
+              <div className="dsm-list" aria-busy={marketBusy !== null || (marketLoading && marketItems === null)}>
+                {pagedMarketSkills.map((item) => (
+                  <div key={item.id} className="dsm-item">
+                    <div className="dsm-row">
+                      <div className="dsm-row-text">
+                        <span className="dsm-row-title-line">
+                          <span className="dsm-row-title">{item.name}</span>
+                          {item.source !== 'awesome-dsh-skills' ? (
+                            <Tag tone="outline">{marketSourceNames.get(item.source) ?? item.source}</Tag>
+                          ) : null}
+                          {item.requiresAdaptation ? <Tag tone="outline">{t('market.adaptation')}</Tag> : null}
+                        </span>
+                        {item.description ? <span className="dsm-row-desc">{item.description}</span> : null}
+                        <span className="dsm-market-meta">
+                          <a
+                            className="dsm-market-link dsm-mono"
+                            href={marketSkillUrl(item)}
+                            target="_blank"
+                            rel="noreferrer noopener"
+                          >
+                            {item.revision
+                              ? `${item.repository}@${item.revision.slice(0, 7)}`
+                              : item.directory
+                                ? `${item.repository} / ${item.directory}`
+                                : item.repository}
+                          </a>
+                          {typeof item.stars === 'number' && item.stars > 0 ? (
+                            <span className="dsm-row-meta">· ★ {formatStars(item.stars)}</span>
+                          ) : null}
+                        </span>
+                      </div>
 
-                    <div className="dsm-row-controls">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={staleHost || item.installed || marketBusy !== null}
-                        onClick={() => void handleInstallMarketSkill(item)}
-                      >
-                        {item.installed
-                          ? t('market.installed')
-                          : marketBusy === item.id
-                            ? t('common.loading')
-                            : t('market.install')}
-                      </Button>
+                      <div className="dsm-row-controls">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={staleHost || item.installed || marketBusy !== null}
+                          onClick={() => void handleInstallMarketSkill(item)}
+                        >
+                          {item.installed
+                            ? t('market.installed')
+                            : marketBusy === item.id
+                              ? t('common.loading')
+                              : t('market.install')}
+                        </Button>
+                      </div>
                     </div>
                   </div>
+                ))}
+              </div>
+
+              {visibleMarketSkills.length > marketVisibleCount ? (
+                <div className="dsm-market-more">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setMarketVisibleCount((count) => count + MARKET_PAGE_SIZE)}
+                  >
+                    {t('market.loadMore', { count: visibleMarketSkills.length - marketVisibleCount })}
+                  </Button>
                 </div>
-              ))}
-            </div>
+              ) : null}
+            </>
           )}
         </>
       )}

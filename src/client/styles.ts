@@ -485,8 +485,15 @@ export const SKILL_MANAGER_CSS = `
   overflow-wrap: anywhere;
 }
 
+.dsm-market-meta {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
 .dsm-market-link {
-  align-self: flex-start;
   max-width: 100%;
   overflow-wrap: anywhere;
   color: var(--dsw-alias-label-tertiary);
@@ -501,6 +508,12 @@ export const SKILL_MANAGER_CSS = `
     color: var(--dsw-alias-label-primary);
     text-decoration: underline;
   }
+}
+
+.dsm-market-more {
+  display: flex;
+  justify-content: center;
+  padding: 14px 0 6px;
 }
 
 .dsm-source-list {

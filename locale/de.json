@@ -138,7 +138,7 @@
     "addSource": "Quelle hinzufügen",
     "removeSource": "Quelle entfernen",
     "sourceAdded": "{count} Skills gefunden",
-    "description": "Aus den offiziellen Repositorys von Anthropic und OpenAI. Globale Installation ohne Skriptausführung; einige Skills müssen an DSH angepasst werden.",
+    "description": "Basierend auf dem täglich aktualisierten awesome-dsh-skills-Katalog für DeepSeek Harness sowie eigenen öffentlichen GitHub-Repositories. Installiert global ohne Skripte auszuführen.",
     "source": "Quelle",
     "search": "Skills, Beschreibungen oder Repositorys suchen…",
     "empty": "Keine passenden Skills.",
@@ -146,7 +146,8 @@
     "install": "Global installieren",
     "installed": "Bereits vorhanden",
     "restartRequired": "Der Marktplatz wurde aktualisiert, aber der DSH-Host läuft noch in der alten Version. Beende und öffne DSH erneut, um Skills zu installieren.",
-    "installDone": "Globaler Skill „{name}“ installiert."
+    "installDone": "Globaler Skill „{name}“ installiert.",
+    "loadMore": "Mehr anzeigen ({count} verbleibend)"
   },
   "mcp": {
     "title": "MCP-Server",

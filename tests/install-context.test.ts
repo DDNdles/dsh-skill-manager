@@ -200,8 +200,27 @@ describe('packed dsh-skill-manager in a minimal dsh context', () => {
     await expect(invoke('call', { endpoint: 'refreshMcp', payload: {} }, 'owner', 'answer'))
       .resolves.toMatchObject({ servers: [] });
     await expect(invoke('probeAllMcp', { payload: {} }, 'owner', 'answer')).resolves.toMatchObject({ results: {} });
-    await expect(invoke('call', { endpoint: 'listMarketSkills', payload: {} }, 'owner', 'answer'))
-      .resolves.toEqual(expect.arrayContaining([expect.objectContaining({ source: 'anthropic' }), expect.objectContaining({ source: 'openai' })]));
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async () =>
+      Response.json([
+        {
+          repo: 'demo/dsh-skill-pack',
+          description: 'Verified DSH skill',
+          stars: 120,
+          default_branch: 'main',
+          verified: 'yes',
+          skill_files: ['skills/demo-skill/SKILL.md'],
+        },
+      ])) as typeof fetch;
+    try {
+      await expect(invoke('call', { endpoint: 'listMarketSkills', payload: {} }, 'owner', 'answer')).resolves.toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ source: 'awesome-dsh-skills', name: 'demo-skill', repository: 'demo/dsh-skill-pack' }),
+        ]),
+      );
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
     await expect(invoke('call', { endpoint: 'listMarketRepositories', payload: {} }, 'owner', 'answer'))
       .resolves.toEqual([]);
     await expect(ctx.get('dshSkillManager').listMcp({}, new AbortController().signal))
