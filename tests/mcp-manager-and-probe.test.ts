@@ -461,7 +461,8 @@ describe('McpManagerBridgeService unified managed + standalone YAML management',
       expect(reconcileCalls).toEqual([['magpie-mcp-magpie']]);
       expect(magpieOn.enabled).toBe(true);
       expect(magpieOn.status.state).toBe('connected');
-      expect(magpieOn.status.toolCount).toBe(3);
+      expect(magpieOn.liveTools).toEqual([]);
+      expect(afterOn.summary.totalTools).toBe(0);
 
       // Disabling triggers hmr.reconcileProfile([]) and transitions cleanly back to disabled
       const afterOff = await bridge.toggleServer('profile:magpie-mcp-magpie', false);
@@ -474,7 +475,7 @@ describe('McpManagerBridgeService unified managed + standalone YAML management',
     }
   });
 
-  test('auto-probes standalone server without connectionStatusOf and reconciles connecting state on manual probe', async () => {
+  test('refresh probes standalone HTTP without confusing discovered tools with registered tools', async () => {
     const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'dsm-mcp-autoprobe-'));
     const patchPath = path.join(tmpDir, 'cordis.patch.yml');
 
@@ -538,7 +539,8 @@ describe('McpManagerBridgeService unified managed + standalone YAML management',
       'utf8',
     );
 
-    let runtimeState: 'connecting' | 'failed' = 'connecting';
+    let runtimeState: 'connected' | 'failed' = 'failed';
+    let registeredToolNames: string[] = [];
     let exposeRuntimeStatus = false;
     const loaderEntry = {
       options: {
@@ -565,7 +567,7 @@ describe('McpManagerBridgeService unified managed + standalone YAML management',
 
     const fakeCtx: any = {
       profileContext: { patchPath },
-      tools: { definitions: () => [] },
+      tools: { definitions: () => registeredToolNames.map((name) => ({ name })) },
       root: {
         loader: { entries: () => [loaderEntry] },
         get(name: string) {
@@ -579,30 +581,51 @@ describe('McpManagerBridgeService unified managed + standalone YAML management',
 
     try {
       const bridge = new McpManagerBridgeService(fakeCtx);
-      // 1. Legacy dsh-mcp-client without connectionStatusOf auto-probes and records an unavailable server.
       const catalog = await bridge.listServers();
       const magpie = catalog.servers.find((s) => s.id === 'profile:magpie-mcp-magpie')!;
       expect(magpie.enabled).toBe(true);
-      expect(magpie.status.state).toBe('failed');
-      expect(magpie.lastProbe?.ok).toBe(false);
+      expect(magpie.status.state).toBe('unknown');
+      expect(magpie.lastProbe).toBeUndefined();
+      expect(catalog.summary.totalTools).toBe(0);
 
-      // 2. A server that comes online after the initial failure is re-probed and recovers.
+      const unavailable = await bridge.listServers({ refresh: true });
+      expect(unavailable.servers[0].status.state).toBe('unknown');
+      expect(unavailable.servers[0].lastProbe?.ok).toBe(false);
+
       serverReady = true;
       exposeRuntimeStatus = true;
-      runtimeState = 'failed';
       const failed = await bridge.listServers();
-      expect(failed.servers.find((s) => s.id === 'profile:magpie-mcp-magpie')?.status.state).toBe('failed');
+      expect(failed.servers[0]).toMatchObject({ status: { state: 'failed' }, lastProbe: { ok: false } });
       const refreshed = await bridge.listServers({ refresh: true });
       const recovered = refreshed.servers.find((s) => s.id === 'profile:magpie-mcp-magpie')!;
-      expect(recovered.status.state).toBe('connected');
-      expect(recovered.status.toolCount).toBe(2);
+      expect(recovered.status.state).toBe('failed');
+      expect(recovered.lastProbe?.ok).toBe(true);
+      expect(recovered.lastProbe?.toolNames).toHaveLength(2);
+      expect(recovered.liveTools).toEqual([]);
+      expect(refreshed.summary).toMatchObject({ connected: 0, totalTools: 0 });
 
-      // 3. Explicit probes also reconcile the runtime status.
       const probed = await bridge.probeServerById('profile:magpie-mcp-magpie', 5000);
       expect(probed.probe.ok).toBe(true);
-      const afterProbe = probed.catalog.servers.find((s) => s.id === 'profile:magpie-mcp-magpie')!;
-      expect(afterProbe.status.state).toBe('connected');
-      expect(afterProbe.status.toolCount).toBe(2);
+      expect(probed.catalog.servers[0]).toMatchObject({ status: { state: 'failed' }, liveTools: [] });
+
+      runtimeState = 'connected';
+      registeredToolNames = ['mcp__magpie__echo'];
+      const registered = await bridge.listServers();
+      expect(registered.servers[0]).toMatchObject({ status: { state: 'connected' }, liveTools: ['echo'] });
+      expect(registered.summary).toMatchObject({ connected: 1, totalTools: 1 });
+
+      runtimeState = 'failed';
+      registeredToolNames = [];
+      serverReady = false;
+      const disconnected = await bridge.listServers();
+      expect(disconnected.servers[0]).toMatchObject({
+        status: { state: 'failed' },
+        liveTools: [],
+        lastProbe: { ok: true },
+      });
+      expect(disconnected.summary).toMatchObject({ connected: 0, totalTools: 0 });
+      const rechecked = await bridge.listServers({ refresh: true });
+      expect(rechecked.servers[0]).toMatchObject({ status: { state: 'failed' }, lastProbe: { ok: false } });
     } finally {
       await new Promise<void>((resolve) => mockServer.close(() => resolve()));
       await fs.rm(tmpDir, { recursive: true, force: true });

@@ -255,7 +255,7 @@ function McpServerRow({
   const dotState = serverDotState(server, probing);
   const statusLabel = t(`mcp.status.${server.status.state}`);
   const transportLabel = server.transport === 'streamable-http' ? 'HTTP' : 'Stdio';
-  const toolCount = Math.max(server.liveTools.length, server.status.toolCount ?? 0);
+  const toolCount = server.liveTools.length;
   const hasMenu = server.editable || server.origin === 'managed' || server.removable;
 
   return (
@@ -273,12 +273,10 @@ function McpServerRow({
             <Tag tone="outline">{transportLabel}</Tag>
             {server.origin === 'plugin' ? <Tag tone="outline">{t('mcp.origin.plugin')}</Tag> : null}
             <span className="dsm-row-meta">
-              {statusLabel}
-              {toolCount > 0 ? ` · ${t('mcp.toolCount', { count: toolCount })}` : ''}
-              {server.lastProbe
-                ? server.lastProbe.ok
-                  ? ` · ${server.lastProbe.durationMs}ms`
-                  : ` · ${t('mcp.status.failed')}`
+              {t('mcp.runtimeStatus', { status: statusLabel })}
+              {` · ${t('mcp.toolCount', { count: toolCount })}`}
+              {server.enabled && server.lastProbe
+                ? ` · ${t(server.lastProbe.ok ? 'mcp.probe.lastOk' : 'mcp.probe.lastFailed')}`
                 : ''}
             </span>
           </span>
@@ -286,11 +284,6 @@ function McpServerRow({
           <span className="dsm-row-desc dsm-mono">{server.endpoint}</span>
 
           {server.status.lastError ? <span className="dsm-row-error">{server.status.lastError}</span> : null}
-          {!server.status.lastError && server.lastProbe && !server.lastProbe.ok ? (
-            <span className="dsm-row-error">
-              {server.lastProbe.message || t(failureHintKey(server.lastProbe.failureKind))}
-            </span>
-          ) : null}
         </button>
 
         <div className="dsm-row-controls">
@@ -417,13 +410,16 @@ function McpServerRow({
               </div>
             ) : null}
             {server.liveTools.length > 0 ? (
-              <div className="dsm-chips">
-                {server.liveTools.map((tool) => (
-                  <span key={tool} className="dsm-chip">
-                    {tool}
-                  </span>
-                ))}
-              </div>
+              <>
+                <div className="dsm-row-meta">{t('mcp.toolCount', { count: toolCount })}</div>
+                <div className="dsm-chips">
+                  {server.liveTools.map((tool) => (
+                    <span key={tool} className="dsm-chip">
+                      {tool}
+                    </span>
+                  ))}
+                </div>
+              </>
             ) : null}
           </div>
         </>
@@ -463,8 +459,8 @@ export function McpSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
       try {
         const res = await rpc<McpCatalogResponse>(
           ctx,
-          'listMcp',
-          options?.refresh ? { refresh: true } : {},
+          options?.refresh ? 'refreshMcp' : 'listMcp',
+          {},
           signal,
         );
         if (signal?.aborted) return;
@@ -488,24 +484,26 @@ export function McpSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
     return () => controller.abort();
   }, [loadCatalog]);
 
+  const hasEnabledServer = catalog?.servers.some((s) => s.enabled) ?? false;
   const hasRetryableServer = useMemo(
     () =>
       Boolean(
         catalog?.servers.some(
           (s) =>
             s.enabled &&
-            (s.status.state === 'connecting' ||
-              s.status.state === 'reconnecting' ||
-              s.status.state === 'failed'),
+            s.origin === 'profile-client' &&
+            s.transport === 'streamable-http' &&
+            s.status.state !== 'connected' &&
+            s.status.state !== 'waiting-credentials',
         ),
       ),
     [catalog?.servers],
   );
 
   useEffect(() => {
-    if (!hasRetryableServer || busyId) return;
+    if (!hasEnabledServer || busyId) return;
     let cancelled = false;
-    let delayMs = 500;
+    let delayMs = hasRetryableServer ? 500 : 10_000;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let activeController: AbortController | undefined;
 
@@ -514,7 +512,7 @@ export function McpSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
       timer = setTimeout(() => {
         if (cancelled) return;
         activeController = new AbortController();
-        void loadCatalog(activeController.signal, { refresh: true, silent: true }).finally(() => {
+        void loadCatalog(activeController.signal, { refresh: hasRetryableServer, silent: true }).finally(() => {
           delayMs = Math.min(10_000, Math.round(delayMs * 1.5));
           scheduleNext();
         });
@@ -527,7 +525,7 @@ export function McpSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
       if (timer) clearTimeout(timer);
       activeController?.abort();
     };
-  }, [busyId, hasRetryableServer, loadCatalog]);
+  }, [busyId, hasEnabledServer, hasRetryableServer, loadCatalog]);
 
   const handleToggle = useCallback(
     async (server: McpServerItem, enabled: boolean) => {
@@ -596,24 +594,9 @@ export function McpSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
             if (!prev) return prev;
             return {
               ...prev,
-              servers: prev.servers.map((item) => {
-                if (item.id !== server.id) return item;
-                const nextStatus =
-                  item.enabled && item.status.state === 'connecting'
-                    ? res.probe.ok
-                      ? {
-                          state: 'connected' as const,
-                          toolCount: res.probe.toolNames.length,
-                          connectedAt: res.probe.probedAt,
-                        }
-                      : {
-                          state: 'failed' as const,
-                          ...(res.probe.message ? { lastError: res.probe.message } : {}),
-                          failureKind: res.probe.failureKind,
-                        }
-                    : item.status;
-                return { ...item, status: nextStatus, lastProbe: res.probe };
-              }),
+              servers: prev.servers.map((item) => (
+                item.id === server.id ? { ...item, lastProbe: res.probe } : item
+              )),
             };
           });
         }

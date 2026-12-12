@@ -133,7 +133,8 @@
     "loading": "MCP-Server werden geladen…",
     "empty": "Keine MCP-Server konfiguriert oder passend zum Filter.",
     "inspect": "Details anzeigen",
-    "toolCount": "{count} Tools",
+    "runtimeStatus": "DSH: {status}",
+    "toolCount": "{count} registrierte Tools",
     "restart": "Neu verbinden",
     "restarted": "Neuverbindung für „{name}“ angefordert.",
     "stats": {
@@ -151,6 +152,7 @@
       "stdio": "Stdio"
     },
     "status": {
+      "unknown": "Laufzeitstatus unbekannt",
       "connected": "Verbunden",
       "connecting": "Verbindet",
       "reconnecting": "Verbindet neu",
@@ -165,6 +167,8 @@
       "plugin": "Plugin"
     },
     "probe": {
+      "lastOk": "Letzter Test erfolgreich",
+      "lastFailed": "Letzter Test fehlgeschlagen",
       "rowTitle": "Konnektivität",
       "test": "Testen",
       "testShort": "Testen",

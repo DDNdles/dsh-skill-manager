@@ -133,7 +133,8 @@
     "loading": "Chargement des serveurs MCP…",
     "empty": "Aucun serveur MCP configuré ou correspondant.",
     "inspect": "Voir les détails",
-    "toolCount": "{count} outils",
+    "runtimeStatus": "DSH : {status}",
+    "toolCount": "{count} outils enregistrés",
     "restart": "Reconnecter",
     "restarted": "Reconnexion demandée pour « {name} ».",
     "stats": {
@@ -151,6 +152,7 @@
       "stdio": "Stdio"
     },
     "status": {
+      "unknown": "État d’exécution inconnu",
       "connected": "Connecté",
       "connecting": "Connexion",
       "reconnecting": "Reconnexion",
@@ -165,6 +167,8 @@
       "plugin": "Plugin"
     },
     "probe": {
+      "lastOk": "Dernier test réussi",
+      "lastFailed": "Dernier test échoué",
       "rowTitle": "Connectivité",
       "test": "Tester",
       "testShort": "Tester",

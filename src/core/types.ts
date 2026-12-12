@@ -153,6 +153,7 @@ export type McpTransport = 'stdio' | 'streamable-http';
 export type McpServerOrigin = 'managed' | 'profile-client' | 'plugin';
 
 export type McpStatusKind =
+  | 'unknown'
   | 'connected'
   | 'connecting'
   | 'reconnecting'
@@ -173,7 +174,6 @@ export type McpFailureKind =
 
 export interface McpRuntimeStatusView {
   state: McpStatusKind;
-  toolCount?: number;
   connectedAt?: number;
   attempt?: number;
   maxAttempts?: number;

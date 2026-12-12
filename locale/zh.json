@@ -133,7 +133,8 @@
     "loading": "正在加载 MCP 服务器列表…",
     "empty": "尚未配置 MCP 服务器，或当前筛选无匹配项。",
     "inspect": "查看详情",
-    "toolCount": "{count} 个工具",
+    "runtimeStatus": "DSH：{status}",
+    "toolCount": "已注册 {count} 个工具",
     "restart": "重新连接",
     "restarted": "已请求重连 MCP 服务器「{name}」。",
     "stats": {
@@ -151,6 +152,7 @@
       "stdio": "Stdio"
     },
     "status": {
+      "unknown": "运行状态未知",
       "connected": "已连接",
       "connecting": "连接中",
       "reconnecting": "重连中",
@@ -165,6 +167,8 @@
       "plugin": "插件内置"
     },
     "probe": {
+      "lastOk": "上次探活成功",
+      "lastFailed": "上次探活失败",
       "rowTitle": "连通性检测",
       "test": "检测连通性",
       "testShort": "检测",

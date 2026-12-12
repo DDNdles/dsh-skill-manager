@@ -21,6 +21,7 @@ const RPC_ENDPOINTS = [
   'toggleSkill',
   'uninstallSkill',
   'listMcp',
+  'refreshMcp',
   'probeMcp',
   'probeAllMcp',
 ];
@@ -52,7 +53,7 @@ beforeAll(async () => {
 
   ctx = new Context();
   new TypertRegistry(ctx);
-  ctx.provide('remoteAccess', { decide: () => ({ allowed: true }) });
+  ctx.provide('remoteAccess', { decide: () => ({ kind: 'allow' }) });
   gateway = new TypertGatewayService(ctx, {
     websocketHeartbeatIntervalMs: 2000,
     streamInboxBytes: 262144,
@@ -158,11 +159,46 @@ describe('packed dsh-skill-manager in a minimal dsh context', () => {
     }
     expect(claims('dshSkillManager/nonexistent')).toBe(false);
 
-    // Smoke-call listSkills & listMcp directly through the mounted RPC service
     const skillsRes = await rpc.listSkills({ workspacePath: null }, new AbortController().signal);
     expect(skillsRes.skills.some((s: any) => s.name === 'sample-skill')).toBe(true);
-    const mcpRes = await rpc.listMcp({}, new AbortController().signal);
-    expect(Array.isArray(mcpRes.servers)).toBe(true);
+  });
+
+  test('MCP RPC requires an owner connection even when the gateway permits a guest', async () => {
+    const invoke = (method: string, args: Record<string, unknown>, kind: string, interactions: 'answer' | 'none') =>
+      gateway.invoke({
+        namespace: 'dshSkillManager',
+        method,
+        args,
+        peer: {
+          id: 'test-peer' as Parameters<TypertGatewayService['invoke']>[0]['peer']['id'],
+          ctx,
+          principal: { kind } as Parameters<TypertGatewayService['invoke']>[0]['peer']['principal'],
+          interactions,
+          signal: new AbortController().signal,
+          dispose: async () => undefined,
+        },
+      });
+
+    const cases = [
+      ...['listMcp', 'refreshMcp', 'probeMcp', 'probeAllMcp'].map((endpoint) => [endpoint, { payload: {} }] as const),
+      ...['listMcp', 'refreshMcp', 'probeMcp', 'probeAllMcp', 'probeMcpDraft', 'upsertMcp'].map(
+        (endpoint) => ['call', { endpoint, payload: {} }] as const,
+      ),
+    ];
+    for (const [method, args] of cases) {
+      await expect(invoke(method, args, 'guest', 'answer')).rejects.toMatchObject({
+        code: 'skill-manager/unauthorized',
+      });
+      await expect(invoke(method, args, 'owner', 'none')).rejects.toMatchObject({
+        code: 'skill-manager/unauthorized',
+      });
+    }
+    await expect(invoke('listMcp', { payload: {} }, 'owner', 'answer')).resolves.toMatchObject({ servers: [] });
+    await expect(invoke('call', { endpoint: 'refreshMcp', payload: {} }, 'owner', 'answer'))
+      .resolves.toMatchObject({ servers: [] });
+    await expect(invoke('probeAllMcp', { payload: {} }, 'owner', 'answer')).resolves.toMatchObject({ results: {} });
+    await expect(ctx.get('dshSkillManager').listMcp({}, new AbortController().signal))
+      .rejects.toMatchObject({ code: 'skill-manager/unauthorized' });
   });
 
   test('does not register any slash commands', () => {

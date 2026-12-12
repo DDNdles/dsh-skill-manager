@@ -1,4 +1,4 @@
-import { Remote, RemoteError, TypertRemoteService, type RemoteErrorCode } from '@deepseek-ai/dsh-typert-protocol';
+import { Remote, RemoteError, TypertRemoteService, type RemoteErrorCode, type RemoteInvocation } from '@deepseek-ai/dsh-typert-protocol';
 import type { CreateSkillInput, McpServerUpsertInput, WorkspaceOverrideState } from '../core/types.js';
 import type { McpManagerBridgeService } from './mcp-manager.js';
 import type { SkillManagerService } from './skill-manager.js';
@@ -22,6 +22,14 @@ const MUTATING_ENDPOINTS = new Set([
   'uninstallSkill',
   'createSkill',
   'openSkillDirectory',
+]);
+
+const OWNER_MCP_ENDPOINTS = new Set([
+  'listMcp',
+  'refreshMcp',
+  'probeMcp',
+  'probeAllMcp',
+  'probeMcpDraft',
   'upsertMcp',
   'importMcpJson',
   'toggleMcp',
@@ -29,7 +37,16 @@ const MUTATING_ENDPOINTS = new Set([
   'restartMcp',
 ]);
 
-function assertAuthorized(endpoint: string, peer: any): void {
+function assertAuthorized(endpoint: string, invocation?: RemoteInvocation): void {
+  const peer = invocation?.peer;
+  if (OWNER_MCP_ENDPOINTS.has(endpoint)) {
+    if (peer?.principal?.kind === 'owner' && peer.interactions === 'answer') return;
+    throw new RemoteError(
+      'skill-manager/unauthorized' as RemoteErrorCode,
+      'Only an owner connection with interaction permission may access MCP settings.',
+      { endpoint },
+    );
+  }
   if (!MUTATING_ENDPOINTS.has(endpoint)) return;
   if (!peer) return;
   const principalKind = peer?.principal?.kind;
@@ -60,7 +77,7 @@ export class SkillManagerRpcService extends TypertRemoteService {
   }
 
   private async invoke(endpoint: string, payload: Payload = {}, signal?: AbortSignal): Promise<unknown> {
-    assertAuthorized(endpoint, (this.ctx as any)?.invocation?.peer);
+    assertAuthorized(endpoint, this.ctx.invocation);
     try {
       switch (endpoint) {
         /* ── Skills endpoints ────────────────────────────────────────────── */
@@ -111,7 +128,9 @@ export class SkillManagerRpcService extends TypertRemoteService {
 
         /* ── MCP endpoints ───────────────────────────────────────────────── */
         case 'listMcp':
-          return await this.mcpManager.listServers({ refresh: payload.refresh === true });
+          return await this.mcpManager.listServers();
+        case 'refreshMcp':
+          return await this.mcpManager.listServers({ refresh: true });
         case 'upsertMcp':
           return await this.mcpManager.upsertServer(payload as unknown as McpServerUpsertInput);
         case 'importMcpJson':
@@ -186,6 +205,11 @@ export class SkillManagerRpcService extends TypertRemoteService {
   @Remote
   async listMcp(payload: Payload, signal: AbortSignal) {
     return this.invoke('listMcp', payload, signal);
+  }
+
+  @Remote
+  async refreshMcp(payload: Payload, signal: AbortSignal) {
+    return this.invoke('refreshMcp', payload, signal);
   }
 
   @Remote

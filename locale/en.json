@@ -133,7 +133,8 @@
     "loading": "Loading MCP servers…",
     "empty": "No MCP servers configured or matching the current filter.",
     "inspect": "Inspect details",
-    "toolCount": "{count} tools",
+    "runtimeStatus": "DSH: {status}",
+    "toolCount": "{count} registered tools",
     "restart": "Reconnect",
     "restarted": "Requested reconnect for MCP server \"{name}\".",
     "stats": {
@@ -151,6 +152,7 @@
       "stdio": "Stdio"
     },
     "status": {
+      "unknown": "Runtime status unknown",
       "connected": "Connected",
       "connecting": "Connecting",
       "reconnecting": "Reconnecting",
@@ -165,6 +167,8 @@
       "plugin": "Plugin"
     },
     "probe": {
+      "lastOk": "Last probe succeeded",
+      "lastFailed": "Last probe failed",
       "rowTitle": "Connectivity",
       "test": "Test",
       "testShort": "Test",

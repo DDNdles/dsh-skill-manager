@@ -95,7 +95,7 @@ node scripts/verify-profile.mjs --profile desktop
 
 安装重启后即刻自动生效：
 1. 打开 **设置 → 技能**：顶部切换「全局默认」或任意工作区，单独开启/关闭技能、重置工作区覆盖、展开查看详情与目录文件、或安全卸载技能。
-2. 打开 **设置 → MCP 服务器**：查看全部托管与独立 MCP 实时连接状态与工具数，一键「检测全部」或逐台探活、编辑/启停/重启或卸载服务器。
+2. 用 Owner 连接打开 **设置 → MCP 服务器**：分别查看 DSH 运行状态、实际注册的工具数和上次探活结果。探活发现的工具显示在检测详情里，只有 DSH 注册后的工具才会计入目录。独立 HTTP 服务器在连接失败时仍可自动重试；Stdio 服务器可手动检测。
 
 <img alt="03" src=".github/assets/route-03.svg" width="100%" />
 
@@ -140,6 +140,6 @@ dsh-skill-manager/
 
 | 入口 | 类型 | 作用 |
 | --- | --- | --- |
-| `dshSkillManager/*` | Typert RPC | 提供 `listSkills`、`skillDetail`、`toggleSkill`、`uninstallSkill`、`listMcp`、`probeMcp`、`probeAllMcp` 及统一 `call` 分发（全部变更端点强制 Owner 鉴权） |
+| `dshSkillManager/*` | Typert RPC | MCP 端点（含统一 `call` 入口）要求具备交互权限的 Owner。`listMcp` 仅读取运行状态、配置和已缓存的探活结果，`refreshMcp` 可额外探活尚未连接的独立 HTTP 服务器；`probeMcp`、`probeAllMcp` 和 `probeMcpDraft` 用于手动检测。 |
 
 </details>
