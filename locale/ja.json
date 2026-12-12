@@ -126,6 +126,17 @@
       "title": "{count} 件の不正なスキルファイルを検出"
     }
   },
+  "market": {
+    "title": "スキルマーケット",
+    "description": "Anthropic と OpenAI の公式リポジトリから選定。スクリプトを実行せずグローバルにインストールします。一部のスキルは DSH 向けの調整が必要です。",
+    "source": "提供元",
+    "search": "スキル名・説明・リポジトリで検索…",
+    "empty": "該当するスキルがありません。",
+    "adaptation": "調整が必要",
+    "install": "グローバルにインストール",
+    "installed": "既に存在",
+    "installDone": "グローバルスキル「{name}」をインストールしました。"
+  },
   "mcp": {
     "title": "MCP サーバー管理",
     "subtitle": "マネージドおよび Profile の MCP サーバーを管理し、追加・編集・JSON インポート・プロトコル疎通テストを実行します",

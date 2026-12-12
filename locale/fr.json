@@ -126,6 +126,17 @@
       "title": "{count} fichiers de skill invalides détectés"
     }
   },
+  "market": {
+    "title": "Catalogue de compétences",
+    "description": "Sélection des dépôts officiels Anthropic et OpenAI. Installation globale sans exécution de scripts ; certaines compétences nécessitent une adaptation à DSH.",
+    "source": "Source",
+    "search": "Rechercher une compétence, une description ou un dépôt…",
+    "empty": "Aucune compétence correspondante.",
+    "adaptation": "Adaptation nécessaire",
+    "install": "Installer globalement",
+    "installed": "Déjà présente",
+    "installDone": "Compétence globale « {name} » installée."
+  },
   "mcp": {
     "title": "Serveurs MCP",
     "subtitle": "Gérez les serveurs MCP managés et de profil, importez du JSON, basculez ou désinstallez et testez la connectivité réelle",

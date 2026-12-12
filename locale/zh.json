@@ -126,6 +126,17 @@
       "title": "发现 {count} 个异常技能文件"
     }
   },
+  "market": {
+    "title": "技能市场",
+    "description": "从 Anthropic 和 OpenAI 官方仓库精选。安装到全局技能目录，不会自动执行脚本；部分技能需要适配 DSH。",
+    "source": "来源",
+    "search": "按技能名、描述或仓库搜索…",
+    "empty": "没有匹配的技能。",
+    "adaptation": "需适配",
+    "install": "安装到全局",
+    "installed": "已存在",
+    "installDone": "已安装全局技能「{name}」。"
+  },
   "mcp": {
     "title": "MCP 服务器管理",
     "subtitle": "集中管理托管与 Profile MCP 服务器，支持增删改、JSON 导入、启停控制与真实协议连通性检测",

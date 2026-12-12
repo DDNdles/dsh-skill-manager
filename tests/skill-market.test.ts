@@ -1,0 +1,77 @@
+import { createHash } from 'node:crypto';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { SkillMarketService } from '../src/host/skill-market.js';
+
+const folder = 'skills/doc-coauthoring';
+const markdown = '---\nname: doc-coauthoring\ndescription: Write docs together.\n---\n# Start here\n';
+const reference = 'Upstream example.';
+
+function blob(relative: string, content: string, mode = '100644') {
+  const size = Buffer.byteLength(content);
+  const sha = createHash('sha1').update(`blob ${size}`).update(Buffer.from([0])).update(content).digest('hex');
+  return { path: `${folder}/${relative}`, size, sha, type: 'blob', mode };
+}
+
+describe('skill market', () => {
+  let root: string;
+  const notify = vi.fn();
+
+  beforeEach(async () => {
+    root = await fs.mkdtemp(path.join(os.tmpdir(), 'dsm-market-test-'));
+    notify.mockClear();
+  });
+
+  afterEach(async () => {
+    await fs.rm(root, { recursive: true, force: true });
+  });
+
+  function fixture(entries: unknown[], corrupt = false) {
+    return vi.fn<typeof fetch>(async (input) => {
+      const url = new URL(String(input));
+      if (url.pathname.includes('/git/trees/')) return Response.json({ truncated: false, tree: entries });
+      if (url.hostname === 'raw.githubusercontent.com') return new Response('unavailable', { status: 503 });
+      if (url.pathname.endsWith('/SKILL.md')) return new Response(corrupt ? markdown.replace('Start', 'Other') : markdown);
+      return new Response(reference);
+    });
+  }
+
+  const manifest = [
+    blob('SKILL.md', markdown),
+    { path: `${folder}/references`, mode: '040000', type: 'tree' },
+    blob('references/guide.md', reference),
+  ];
+
+  test('lists only the two curated sources offline and installs a complete pinned directory once', async () => {
+    const fetchOp = fixture(manifest);
+    const service = new SkillMarketService(root, notify, fetchOp);
+    const catalog = await service.list();
+    expect(new Set(catalog.map((item) => item.repository))).toEqual(new Set(['anthropics/skills', 'openai/plugins']));
+    expect(fetchOp).not.toHaveBeenCalled();
+    await expect(service.install('https://example.com/custom')).rejects.toThrow('Unknown');
+    expect(fetchOp).not.toHaveBeenCalled();
+
+    const item = catalog.find((skill) => skill.id === 'anthropic:doc-coauthoring')!;
+    await expect(service.install(item.id)).resolves.toEqual({ name: item.name });
+    expect(fetchOp.mock.calls.every(([input]) => String(input).includes(item.revision))).toBe(true);
+    expect(await fs.readFile(path.join(root, item.name, 'references', 'guide.md'), 'utf8')).toBe(reference);
+    expect(await fs.readdir(root)).toEqual([item.name]);
+    expect((await service.list()).find((skill) => skill.id === item.id)?.installed).toBe(true);
+    await expect(service.install(item.id)).rejects.toThrow('already exists');
+    expect(await fs.readFile(path.join(root, item.name, 'SKILL.md'), 'utf8')).toBe(markdown);
+    expect(notify).toHaveBeenCalledTimes(1);
+  });
+
+  test.each([
+    ['traversal', [...manifest, blob('../outside', 'no')], false],
+    ['symlink', [...manifest, blob('link', 'no', '120000')], false],
+    ['corrupt download', manifest, true],
+  ])('rejects %s without creating an installed directory', async (_label, tree, corrupt) => {
+    const service = new SkillMarketService(root, notify, fixture(tree, corrupt));
+    await expect(service.install('anthropic:doc-coauthoring')).rejects.toThrow();
+    expect(await fs.readdir(root)).toEqual([]);
+    expect(notify).not.toHaveBeenCalled();
+  });
+});

@@ -184,6 +184,9 @@ describe('packed dsh-skill-manager in a minimal dsh context', () => {
       ...['listMcp', 'refreshMcp', 'probeMcp', 'probeAllMcp', 'probeMcpDraft', 'upsertMcp'].map(
         (endpoint) => ['call', { endpoint, payload: {} }] as const,
       ),
+      ...['listMarketSkills', 'installMarketSkill'].map(
+        (endpoint) => ['call', { endpoint, payload: {} }] as const,
+      ),
     ];
     for (const [method, args] of cases) {
       await expect(invoke(method, args, 'guest', 'answer')).rejects.toMatchObject({
@@ -197,6 +200,8 @@ describe('packed dsh-skill-manager in a minimal dsh context', () => {
     await expect(invoke('call', { endpoint: 'refreshMcp', payload: {} }, 'owner', 'answer'))
       .resolves.toMatchObject({ servers: [] });
     await expect(invoke('probeAllMcp', { payload: {} }, 'owner', 'answer')).resolves.toMatchObject({ results: {} });
+    await expect(invoke('call', { endpoint: 'listMarketSkills', payload: {} }, 'owner', 'answer'))
+      .resolves.toEqual(expect.arrayContaining([expect.objectContaining({ source: 'anthropic' }), expect.objectContaining({ source: 'openai' })]));
     await expect(ctx.get('dshSkillManager').listMcp({}, new AbortController().signal))
       .rejects.toMatchObject({ code: 'skill-manager/unauthorized' });
   });

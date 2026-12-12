@@ -459,6 +459,45 @@ export const SKILL_MANAGER_CSS = `
   animation: dsm-spin 1s linear infinite;
 }
 
+.dsm-market {
+  width: min(590px, 74vw);
+}
+
+.dsm-market-filters, .dsm-market-list, .dsm-market-copy {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.dsm-market-list {
+  max-height: min(48vh, 460px);
+  overflow-y: auto;
+}
+
+.dsm-market-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+  padding: 10px 2px;
+}
+
+.dsm-market-copy .dsm-row-title-line {
+  flex-wrap: wrap;
+}
+
+.dsm-market-copy .dsm-row-title {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.dsm-market-link {
+  width: fit-content;
+  color: inherit;
+  font-size: 11px;
+  text-decoration: underline;
+}
+
 @keyframes dsm-spin {
   to {
     transform: rotate(360deg);

@@ -126,6 +126,17 @@
       "title": "{count} ungültige Skill-Dateien gefunden"
     }
   },
+  "market": {
+    "title": "Skill-Marktplatz",
+    "description": "Aus den offiziellen Repositorys von Anthropic und OpenAI. Globale Installation ohne Skriptausführung; einige Skills müssen an DSH angepasst werden.",
+    "source": "Quelle",
+    "search": "Skills, Beschreibungen oder Repositorys suchen…",
+    "empty": "Keine passenden Skills.",
+    "adaptation": "Anpassung nötig",
+    "install": "Global installieren",
+    "installed": "Bereits vorhanden",
+    "installDone": "Globaler Skill „{name}“ installiert."
+  },
   "mcp": {
     "title": "MCP-Server",
     "subtitle": "Verwaltete und Profil-MCP-Server konfigurieren, JSON importieren, umschalten und Protokoll-Konnektivität live testen",

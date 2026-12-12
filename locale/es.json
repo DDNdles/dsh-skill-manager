@@ -126,6 +126,17 @@
       "title": "{count} archivos de skill no válidos"
     }
   },
+  "market": {
+    "title": "Mercado de habilidades",
+    "description": "Selección de los repositorios oficiales de Anthropic y OpenAI. Instalación global sin ejecutar scripts; algunas habilidades requieren adaptación a DSH.",
+    "source": "Origen",
+    "search": "Buscar habilidades, descripciones o repositorios…",
+    "empty": "No hay habilidades coincidentes.",
+    "adaptation": "Requiere adaptación",
+    "install": "Instalar globalmente",
+    "installed": "Ya existe",
+    "installDone": "Habilidad global «{name}» instalada."
+  },
   "mcp": {
     "title": "Servidores MCP",
     "subtitle": "Gestiona servidores MCP administrados y de perfil, importa JSON, activa/desinstala y comprueba conectividad real",

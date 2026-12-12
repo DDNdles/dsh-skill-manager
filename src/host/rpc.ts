@@ -2,6 +2,7 @@ import { Remote, RemoteError, TypertRemoteService, type RemoteErrorCode, type Re
 import type { CreateSkillInput, McpServerUpsertInput, WorkspaceOverrideState } from '../core/types.js';
 import type { McpManagerBridgeService } from './mcp-manager.js';
 import type { SkillManagerService } from './skill-manager.js';
+import type { SkillMarketService } from './skill-market.js';
 
 declare module '@deepseek-ai/dsh-typert-protocol/types' {
   interface RemoteErrorDetailsMap {
@@ -24,7 +25,9 @@ const MUTATING_ENDPOINTS = new Set([
   'openSkillDirectory',
 ]);
 
-const OWNER_MCP_ENDPOINTS = new Set([
+const OWNER_ENDPOINTS = new Set([
+  'listMarketSkills',
+  'installMarketSkill',
   'listMcp',
   'refreshMcp',
   'probeMcp',
@@ -39,11 +42,11 @@ const OWNER_MCP_ENDPOINTS = new Set([
 
 function assertAuthorized(endpoint: string, invocation?: RemoteInvocation): void {
   const peer = invocation?.peer;
-  if (OWNER_MCP_ENDPOINTS.has(endpoint)) {
+  if (OWNER_ENDPOINTS.has(endpoint)) {
     if (peer?.principal?.kind === 'owner' && peer.interactions === 'answer') return;
     throw new RemoteError(
       'skill-manager/unauthorized' as RemoteErrorCode,
-      'Only an owner connection with interaction permission may access MCP settings.',
+      'Only an owner connection with interaction permission may access this setting.',
       { endpoint },
     );
   }
@@ -72,6 +75,7 @@ export class SkillManagerRpcService extends TypertRemoteService {
     ctx: any,
     private readonly skillManager: SkillManagerService,
     private readonly mcpManager: McpManagerBridgeService,
+    private readonly skillMarket: SkillMarketService,
   ) {
     super(ctx, 'dshSkillManager');
   }
@@ -80,6 +84,10 @@ export class SkillManagerRpcService extends TypertRemoteService {
     assertAuthorized(endpoint, this.ctx.invocation);
     try {
       switch (endpoint) {
+        case 'listMarketSkills':
+          return await this.skillMarket.list();
+        case 'installMarketSkill':
+          return await this.skillMarket.install(typeof payload.id === 'string' ? payload.id : '', signal);
         /* ── Skills endpoints ────────────────────────────────────────────── */
         case 'listSkills':
           return await this.skillManager.getCatalog(

@@ -126,6 +126,17 @@
       "title": "{count} Invalid Skill Files Detected"
     }
   },
+  "market": {
+    "title": "Skill Market",
+    "description": "Selected skills from Anthropic and OpenAI’s official repositories. Installs globally without running scripts; some skills need DSH adaptation.",
+    "source": "Source",
+    "search": "Search skills, descriptions or repositories…",
+    "empty": "No matching skills.",
+    "adaptation": "Needs adaptation",
+    "install": "Install globally",
+    "installed": "Already present",
+    "installDone": "Installed global skill “{name}”."
+  },
   "mcp": {
     "title": "MCP Servers",
     "subtitle": "Manage DSH managed and profile MCP servers, import JSON configs, toggle or uninstall servers, and run real protocol connectivity probes",

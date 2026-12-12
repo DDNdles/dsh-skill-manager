@@ -6,6 +6,7 @@ import { getOptionalService } from './cordis-util.js';
 import { McpManagerBridgeService } from './mcp-manager.js';
 import { SkillManagerRpcService } from './rpc.js';
 import { SkillManagerService } from './skill-manager.js';
+import { SkillMarketService } from './skill-market.js';
 import { SkillManagerStore } from './store.js';
 
 export const name = 'dsh-skill-manager';
@@ -57,12 +58,14 @@ export function apply(ctx: any, config: SkillManagerPluginConfig = {}) {
   const store = new SkillManagerStore(dataDir);
   const skillManager = new SkillManagerService(ctx, store, { dshHome, agentsHome });
   const mcpManager = new McpManagerBridgeService(ctx);
+  const skillMarket = new SkillMarketService(skillManager.dshSkillsDir, () => skillManager.notifySkillsChanged());
 
   // Hook `ctx.skills` for global + per-workspace enable/disable enforcement, restored cleanly on unload.
   ctx.effect(() => skillManager.install(), 'dsh-skill-manager: skill visibility enforcement');
+  ctx.effect(() => () => skillMarket.dispose(), 'dsh-skill-manager: skill market lifecycle');
 
   // Expose Host<->Client Typert RPC service (`dshSkillManager`).
-  new SkillManagerRpcService(ctx, skillManager, mcpManager);
+  new SkillManagerRpcService(ctx, skillManager, mcpManager, skillMarket);
 
   getOptionalService(ctx, 'logger')?.info?.(
     `[dsh-skill-manager] active (skills=${skillManager.dshSkillsDir}, dataDir=${dataDir})`,
