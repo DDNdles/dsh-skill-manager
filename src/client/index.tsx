@@ -1,5 +1,4 @@
 import React from 'react';
-import { IconGlobeOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives';
 import de from '../../locale/de.json' with { type: 'json' };
 import en from '../../locale/en.json' with { type: 'json' };
 import es from '../../locale/es.json' with { type: 'json' };
@@ -11,14 +10,12 @@ import zh from '../../locale/zh.json' with { type: 'json' };
 import { flattenDictionary } from './locale.js';
 import { McpSettingsPage } from './McpSettingsPage.js';
 import { SkillsSettingsPage } from './SkillsSettingsPage.js';
-import { SkillMarketPage } from './SkillMarketPage.js';
 import { SKILL_MANAGER_CSS } from './styles.js';
 
 export { RemoteCallError, rpc } from './rpc.js';
 
 const NS = 'dsh-skill-manager';
 const SKILLS_SECTION_ID = 'dsh-skill-manager-skills';
-const MARKET_SECTION_ID = 'dsh-skill-manager-market';
 const MCP_SECTION_ID = 'dsh-skill-manager-mcp';
 const COMMAND_NAME = 'skill-manager';
 
@@ -176,25 +173,7 @@ export function apply(ctx: any) {
     return () => style.remove();
   });
 
-  ctx.effect(() =>
-    ctx.slots.inject('settings.section', () => ctx.slots.register({
-      name: 'settings.section',
-      id: MARKET_SECTION_ID,
-      order: -1000,
-      label: () => t('market.title'),
-      locale: NS,
-      inject: () => ({ ctx, t }),
-    }, SkillMarketPage)),
-  );
-  ctx.effect(() =>
-    ctx.slots.inject('settings.section.icon', () => ctx.slots.register({
-      name: 'settings.section.icon',
-      id: MARKET_SECTION_ID,
-      locale: NS,
-    }, ({ size }: any) => <IconGlobeOutlineRegular size={size ?? 16} />)),
-  );
-
-  // Settings Page 1: Skills (global + per-workspace management)
+  // Settings Page 1: Skills (global + per-workspace management & market)
   ctx.effect(() =>
     ctx.slots.inject('settings.section', () =>
       ctx.slots.register(

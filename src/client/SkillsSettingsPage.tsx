@@ -17,21 +17,43 @@ import {
   Menu,
   MenuItemButton,
   Modal,
+  SegmentedControl,
   Switch,
   Tag,
   Toast,
   Tooltip,
 } from '@deepseek-ai/dsh-client-ui-primitives';
+import { MARKET_CATALOG, type MarketRepository, type MarketSkill } from '../core/market.js';
 import type {
   SkillCatalogResponse,
   SkillDetailPayload,
   SkillListItem,
   WorkspaceOverrideState,
 } from '../core/types.js';
-import { rpc } from './rpc.js';
+import { isMissingMarketEndpoint, rpc } from './rpc.js';
 
 type Translator = (key: string, params?: Record<string, unknown>) => string;
+type SkillPageView = 'installed' | 'market';
 type SkillFilterTab = 'all' | 'workspace' | 'user' | 'builtin' | 'disabled';
+
+const BUILTIN_MARKET_SOURCES: Record<string, string> = {
+  anthropic: 'Anthropic',
+  openai: 'OpenAI',
+};
+
+function errorMessage(cause: unknown): string {
+  return cause instanceof Error ? cause.message : String(cause);
+}
+
+function marketSkillUrl(item: MarketSkill): string {
+  const base = `https://github.com/${item.repository}/tree/${item.revision}`;
+  const dir = item.directory
+    .split('/')
+    .filter(Boolean)
+    .map(encodeURIComponent)
+    .join('/');
+  return dir ? `${base}/${dir}` : base;
+}
 
 interface ToastNotice {
   seq: number;
@@ -235,6 +257,7 @@ function SkillRow({
 }
 
 export function SkillsSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
+  const [activeView, setActiveView] = useState<SkillPageView>('installed');
   const [catalog, setCatalog] = useState<SkillCatalogResponse | null>(null);
   const [selectedWorkspace, setSelectedWorkspace] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -256,8 +279,30 @@ export function SkillsSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
   const [newWsPath, setNewWsPath] = useState('');
   const [newWsTitle, setNewWsTitle] = useState('');
 
+  // Integrated Skill Market state
+  const [marketItems, setMarketItems] = useState<MarketSkill[] | null>(null);
+  const [marketSources, setMarketSources] = useState<MarketRepository[] | null>(null);
+  const [marketLoading, setMarketLoading] = useState(false);
+  const [marketLoaded, setMarketLoaded] = useState(false);
+  const [marketReloadSeq, setMarketReloadSeq] = useState(0);
+  const [marketFilter, setMarketFilter] = useState('all');
+  const [marketFilterMenuOpen, setMarketFilterMenuOpen] = useState(false);
+  const [marketQuery, setMarketQuery] = useState('');
+  const [marketLoadError, setMarketLoadError] = useState('');
+  const [marketActionError, setMarketActionError] = useState('');
+  const [staleHost, setStaleHost] = useState(false);
+  const [marketBusy, setMarketBusy] = useState<string | null>(null);
+  const [showSourcesModal, setShowSourcesModal] = useState(false);
+  const [sourceRepoInput, setSourceRepoInput] = useState('');
+  const [sourceDirInput, setSourceDirInput] = useState('');
+  const [sourceModalError, setSourceModalError] = useState('');
+
   const pushToast = useCallback((text: string, tone: 'default' | 'success' = 'success') => {
     setToast({ seq: Date.now(), text, tone });
+  }, []);
+
+  const refreshMarket = useCallback(() => {
+    setMarketReloadSeq((seq) => seq + 1);
   }, []);
 
   const loadCatalog = useCallback(
@@ -290,6 +335,42 @@ export function SkillsSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
     void loadCatalog(selectedWorkspace, controller.signal);
     return () => controller.abort();
   }, [loadCatalog, selectedWorkspace]);
+
+  useEffect(() => {
+    if (activeView !== 'market' && !marketLoaded) return;
+    const controller = new AbortController();
+    const signal = controller.signal;
+    setMarketLoading(true);
+    setMarketLoadError('');
+    void Promise.all([
+      rpc<MarketSkill[]>(ctx, 'listMarketSkills', {}, signal),
+      rpc<MarketRepository[]>(ctx, 'listMarketRepositories', {}, signal),
+    ]).then(
+      ([skills, customSources]) => {
+        if (signal.aborted) return;
+        setMarketItems(skills);
+        setMarketSources(customSources);
+        setStaleHost(false);
+        setMarketLoaded(true);
+        setMarketLoading(false);
+      },
+      (cause: unknown) => {
+        if (signal.aborted) return;
+        if (
+          isMissingMarketEndpoint(cause, 'listMarketSkills') ||
+          isMissingMarketEndpoint(cause, 'listMarketRepositories')
+        ) {
+          setStaleHost(true);
+          setMarketSources(null);
+        } else {
+          setMarketLoadError(errorMessage(cause));
+        }
+        setMarketLoaded(true);
+        setMarketLoading(false);
+      },
+    );
+    return () => controller.abort();
+  }, [activeView, ctx, marketLoaded, marketReloadSeq]);
 
   const activeWorkspace = useMemo(
     () => catalog?.workspaces.find((w) => w.path === selectedWorkspace) ?? null,
@@ -401,6 +482,7 @@ export function SkillsSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
       setCatalog(res.catalog);
       setUninstallTarget(null);
       if (expandedKey === skill.key) setExpandedKey(null);
+      if (marketLoaded) refreshMarket();
       pushToast(
         res.wasSymlink
           ? t('skills.uninstall.doneSymlink', { name: skill.name })
@@ -411,7 +493,7 @@ export function SkillsSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
     } finally {
       setBusyKey(null);
     }
-  }, [ctx, expandedKey, pushToast, selectedWorkspace, t, uninstallTarget]);
+  }, [ctx, expandedKey, marketLoaded, pushToast, refreshMarket, selectedWorkspace, t, uninstallTarget]);
 
   const handleToggleDetail = useCallback(
     async (skill: SkillListItem) => {
@@ -479,215 +561,572 @@ export function SkillsSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
     return groups.filter((g) => g.items.length > 0);
   }, [filteredSkills]);
 
+  const handleInstallMarketSkill = useCallback(
+    async (item: MarketSkill) => {
+      if (marketBusy !== null || staleHost) return;
+      setMarketBusy(item.id);
+      setMarketActionError('');
+      try {
+        const result = await rpc<{ name: string }>(ctx, 'installMarketSkill', { id: item.id });
+        setMarketItems(
+          (current) =>
+            current?.map((skill) => (skill.name === result.name ? { ...skill, installed: true } : skill)) ?? null,
+        );
+        pushToast(t('market.installDone', { name: result.name }));
+        refreshMarket();
+        void loadCatalog(selectedWorkspace);
+      } catch (cause) {
+        if (isMissingMarketEndpoint(cause, 'installMarketSkill')) setStaleHost(true);
+        else setMarketActionError(errorMessage(cause));
+      } finally {
+        setMarketBusy(null);
+      }
+    },
+    [ctx, loadCatalog, marketBusy, pushToast, refreshMarket, selectedWorkspace, staleHost, t],
+  );
+
+  const handleAddMarketSource = useCallback(async () => {
+    if (marketBusy !== null || staleHost || !sourceRepoInput.trim()) return;
+    setMarketBusy('__add_source__');
+    setSourceModalError('');
+    setMarketActionError('');
+    try {
+      const source = await rpc<MarketRepository>(ctx, 'addMarketRepository', {
+        repository: sourceRepoInput,
+        directory: sourceDirInput,
+      });
+      setSourceRepoInput('');
+      setSourceDirInput('');
+      setMarketFilter(source.id);
+      setMarketQuery('');
+      setShowSourcesModal(false);
+      pushToast(t('market.sourceAdded', { count: source.skills.length }));
+      refreshMarket();
+    } catch (cause) {
+      if (isMissingMarketEndpoint(cause, 'addMarketRepository')) {
+        setStaleHost(true);
+        setShowSourcesModal(false);
+      } else {
+        setSourceModalError(errorMessage(cause));
+      }
+    } finally {
+      setMarketBusy(null);
+    }
+  }, [ctx, marketBusy, pushToast, refreshMarket, sourceDirInput, sourceRepoInput, staleHost, t]);
+
+  const handleRemoveMarketSource = useCallback(
+    async (sourceId: string) => {
+      if (marketBusy !== null || staleHost) return;
+      setMarketBusy(sourceId);
+      setSourceModalError('');
+      setMarketActionError('');
+      try {
+        await rpc(ctx, 'removeMarketRepository', { id: sourceId });
+        if (marketFilter === sourceId) setMarketFilter('all');
+        refreshMarket();
+      } catch (cause) {
+        if (isMissingMarketEndpoint(cause, 'removeMarketRepository')) {
+          setStaleHost(true);
+          setShowSourcesModal(false);
+        } else {
+          setSourceModalError(errorMessage(cause));
+        }
+      } finally {
+        setMarketBusy(null);
+      }
+    },
+    [ctx, marketBusy, marketFilter, refreshMarket, staleHost],
+  );
+
+  const marketSourceNames = useMemo(() => {
+    const names = new Map<string, string>(Object.entries(BUILTIN_MARKET_SOURCES));
+    for (const source of marketSources ?? []) {
+      names.set(source.id, [source.repository, source.directory].filter(Boolean).join(' / '));
+    }
+    return names;
+  }, [marketSources]);
+
+  const activeMarketFilter = marketSourceNames.has(marketFilter) ? marketFilter : 'all';
+  const marketFilterLabel =
+    activeMarketFilter === 'all' ? t('skills.filter.all') : (marketSourceNames.get(activeMarketFilter) ?? t('skills.filter.all'));
+
+  const visibleMarketSkills = useMemo(() => {
+    const localNames = new Set(
+      (catalog?.skills ?? []).filter((skill) => skill.group === 'user').map((skill) => skill.name),
+    );
+    const list = staleHost
+      ? MARKET_CATALOG.map((skill) => ({ ...skill, installed: localNames.has(skill.name) }))
+      : (marketItems ?? []);
+    const needle = marketQuery.trim().toLowerCase();
+    return list.filter((skill) => {
+      if (activeMarketFilter !== 'all' && skill.source !== activeMarketFilter) return false;
+      if (!needle) return true;
+      return `${skill.name} ${skill.description} ${skill.repository} ${skill.directory}`
+        .toLowerCase()
+        .includes(needle);
+    });
+  }, [activeMarketFilter, catalog?.skills, marketItems, marketQuery, staleHost]);
+
   const filterLabel = t(`skills.filter.${filterTab}`);
   const summary = catalog?.summary;
 
   return (
     <div className="dsm" data-testid="dsh-skill-manager-skills">
-      {/* Row 1: Scope selector — mirrors General Settings Language row */}
+      {/* Row 1: View switch (Installed / Skill Market) + contextual right control */}
       <div className="dsm-row">
-        <div className="dsm-row-text">
-          <div className="dsm-row-title">{t('skills.scope.label')}</div>
-        </div>
+        <SegmentedControl
+          label={t('skills.title')}
+          value={activeView}
+          onChange={setActiveView}
+          options={[
+            { value: 'installed', label: t('market.localTitle') },
+            { value: 'market', label: t('market.title') },
+          ]}
+        />
 
         <div className="dsm-row-controls">
-          {selectedWorkspace && (summary?.overrideCount ?? 0) > 0 ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={busyKey === '__reset_ws__'}
-              onClick={() => void handleResetWorkspace()}
+          {activeView === 'installed' ? (
+            <>
+              {selectedWorkspace && (summary?.overrideCount ?? 0) > 0 ? (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={busyKey === '__reset_ws__'}
+                  onClick={() => void handleResetWorkspace()}
+                >
+                  {t('skills.scope.resetAll', { count: summary?.overrideCount ?? 0 })}
+                </Button>
+              ) : null}
+
+              <Menu
+                open={scopeMenuOpen}
+                onClose={() => setScopeMenuOpen(false)}
+                portal
+                align="end"
+                anchor={
+                  <button
+                    type="button"
+                    className="dsm-selector"
+                    disabled={loading}
+                    aria-haspopup="menu"
+                    aria-expanded={scopeMenuOpen}
+                    aria-label={t('skills.scope.label')}
+                    onClick={() => setScopeMenuOpen((v) => !v)}
+                  >
+                    <span className="dsm-selector-inner">
+                      {activeWorkspace ? (
+                        <IconFolderOpenOutlineRegular size={14} aria-hidden="true" />
+                      ) : (
+                        <IconGlobeOutlineRegular size={14} aria-hidden="true" />
+                      )}
+                      <span className="dsm-selector-label">
+                        {activeWorkspace ? activeWorkspace.title : t('skills.scope.global')}
+                      </span>
+                    </span>
+                    <IconChevronDownOutlineRegular size={14} aria-hidden="true" />
+                  </button>
+                }
+              >
+                <MenuItemButton
+                  selected={selectedWorkspace === null}
+                  icon={<IconGlobeOutlineRegular size={14} />}
+                  onSelect={() => {
+                    setScopeMenuOpen(false);
+                    setSelectedWorkspace(null);
+                  }}
+                >
+                  {t('skills.scope.global')}
+                </MenuItemButton>
+
+                {(catalog?.workspaces ?? []).map((ws) => (
+                  <MenuItemButton
+                    key={ws.canonicalKey}
+                    selected={selectedWorkspace === ws.path}
+                    icon={<IconFolderOpenOutlineRegular size={14} />}
+                    onSelect={() => {
+                      setScopeMenuOpen(false);
+                      setSelectedWorkspace(ws.path);
+                    }}
+                  >
+                    <span className="dsm-menu-item-col">
+                      <span>
+                        {ws.title}
+                        {ws.overrideCount > 0 ? ` (${ws.overrideCount})` : ''}
+                      </span>
+                      <span className="dsm-menu-item-sub">{ws.path}</span>
+                    </span>
+                  </MenuItemButton>
+                ))}
+
+                <MenuItemButton
+                  icon={<IconProjectAddOutlineRegular size={14} />}
+                  onSelect={() => {
+                    setScopeMenuOpen(false);
+                    setShowAddWs(true);
+                  }}
+                >
+                  {t('skills.scope.addWorkspace')}
+                </MenuItemButton>
+              </Menu>
+            </>
+          ) : (
+            <button
+              type="button"
+              className="dsm-action-pill"
+              disabled={staleHost || !marketSources}
+              onClick={() => {
+                setSourceModalError('');
+                setShowSourcesModal(true);
+              }}
             >
-              {t('skills.scope.resetAll', { count: summary?.overrideCount ?? 0 })}
-            </Button>
+              {t('market.manageSources')}
+              {marketSources && marketSources.length > 0 ? ` (${marketSources.length})` : ''}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {activeView === 'installed' ? (
+        <>
+          {/* Row 2: Compact search, filter selector pill, and refresh */}
+          <div className="dsm-toolbar">
+            <div className="dsm-toolbar-left">
+              <Input
+                type="search"
+                className="dsm-search"
+                icon={<IconSearchOutlineRegular size={14} />}
+                placeholder={t('skills.searchPlaceholder')}
+                aria-label={t('skills.searchPlaceholder')}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+
+              <Menu
+                open={filterMenuOpen}
+                onClose={() => setFilterMenuOpen(false)}
+                portal
+                align="start"
+                selectedId={filterTab}
+                items={[
+                  { id: 'all', label: t('skills.filter.all') },
+                  ...(selectedWorkspace ? [{ id: 'workspace', label: t('skills.filter.workspace') }] : []),
+                  { id: 'user', label: t('skills.filter.user') },
+                  { id: 'builtin', label: t('skills.filter.builtin') },
+                  { id: 'disabled', label: t('skills.filter.disabled') },
+                ]}
+                onSelect={(id) => {
+                  setFilterMenuOpen(false);
+                  setFilterTab(id as SkillFilterTab);
+                }}
+                anchor={
+                  <button
+                    type="button"
+                    className="dsm-selector is-compact"
+                    aria-haspopup="menu"
+                    aria-expanded={filterMenuOpen}
+                    onClick={() => setFilterMenuOpen((v) => !v)}
+                  >
+                    <span className="dsm-selector-label">{filterLabel}</span>
+                    <IconChevronDownOutlineRegular size={13} aria-hidden="true" />
+                  </button>
+                }
+              />
+            </div>
+
+            <div className="dsm-toolbar-right">
+              <Tooltip label={t('common.refresh')} side="bottom" portal>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={loading}
+                  aria-label={t('common.refresh')}
+                  icon={
+                    loading ? (
+                      <IconLoadingOutlineRegular size={14} className="dsm-spin" />
+                    ) : (
+                      <IconRefreshOutlineRegular size={14} />
+                    )
+                  }
+                  onClick={() => {
+                    setLoading(true);
+                    void loadCatalog(selectedWorkspace);
+                  }}
+                />
+              </Tooltip>
+            </div>
+          </div>
+
+          {error ? (
+            <div className="dsm-inline-alert" role="alert">
+              <IconWarningOutlineRegular size={14} />
+              <span>{error}</span>
+            </div>
           ) : null}
 
-          <Menu
-            open={scopeMenuOpen}
-            onClose={() => setScopeMenuOpen(false)}
-            portal
-            align="end"
-            anchor={
-              <button
-                type="button"
-                className="dsm-selector"
-                disabled={loading}
-                aria-haspopup="menu"
-                aria-expanded={scopeMenuOpen}
-                aria-label={t('skills.scope.label')}
-                onClick={() => setScopeMenuOpen((v) => !v)}
-              >
-                <span className="dsm-selector-label">
-                  {activeWorkspace ? activeWorkspace.title : t('skills.scope.global')}
-                </span>
-                <IconChevronDownOutlineRegular size={14} aria-hidden="true" />
-              </button>
-            }
-          >
-            <MenuItemButton
-              selected={selectedWorkspace === null}
-              icon={<IconGlobeOutlineRegular size={14} />}
-              onSelect={() => {
-                setScopeMenuOpen(false);
-                setSelectedWorkspace(null);
-              }}
-            >
-              {t('skills.scope.global')}
-            </MenuItemButton>
+          {catalog && catalog.diagnostics.length > 0 ? (
+            <div className="dsm-inline-alert" role="status">
+              <IconWarningOutlineRegular size={14} />
+              <span>
+                {t('skills.diagnostics.title', { count: catalog.diagnostics.length })}:{' '}
+                {catalog.diagnostics.map((d) => `${d.path} (${d.message})`).join(' · ')}
+              </span>
+            </div>
+          ) : null}
 
-            {(catalog?.workspaces ?? []).map((ws) => (
-              <MenuItemButton
-                key={ws.canonicalKey}
-                selected={selectedWorkspace === ws.path}
-                icon={<IconFolderOpenOutlineRegular size={14} />}
-                onSelect={() => {
-                  setScopeMenuOpen(false);
-                  setSelectedWorkspace(ws.path);
+          {/* Flat hairline-separated skill rows */}
+          {loading && !catalog ? (
+            <div className="dsm-empty">{t('common.loading')}</div>
+          ) : groupedSkills.length === 0 ? (
+            <div className="dsm-empty">{t('skills.empty')}</div>
+          ) : (
+            groupedSkills.map((group) => (
+              <React.Fragment key={group.id}>
+                {groupedSkills.length > 1 ? (
+                  <div className="dsm-group-heading">
+                    {t(`skills.group.${group.id}`)} ({group.items.length})
+                  </div>
+                ) : null}
+                <div className="dsm-list">
+                  {group.items.map((skill) => (
+                    <SkillRow
+                      key={skill.key}
+                      skill={skill}
+                      selectedWorkspace={selectedWorkspace}
+                      expanded={expandedKey === skill.key}
+                      detail={detailMap[skill.key]}
+                      detailLoading={detailLoading === skill.key}
+                      busy={busyKey === skill.key}
+                      t={t}
+                      onToggleDetail={(s) => void handleToggleDetail(s)}
+                      onToggleGlobal={(s, en) => void handleToggleGlobal(s, en)}
+                      onSetOverride={(s, ov) => void handleSetOverride(s, ov)}
+                      onOpenDir={(p) => void handleOpenDir(p)}
+                      onRequestUninstall={(s) => setUninstallTarget(s)}
+                    />
+                  ))}
+                </div>
+              </React.Fragment>
+            ))
+          )}
+        </>
+      ) : (
+        <>
+          {/* Market toolbar: matches Installed toolbar */}
+          <div className="dsm-toolbar">
+            <div className="dsm-toolbar-left">
+              <Input
+                type="search"
+                className="dsm-search"
+                icon={<IconSearchOutlineRegular size={14} />}
+                placeholder={t('market.search')}
+                aria-label={t('market.search')}
+                value={marketQuery}
+                onChange={(e) => setMarketQuery(e.target.value)}
+              />
+
+              <Menu
+                open={marketFilterMenuOpen}
+                onClose={() => setMarketFilterMenuOpen(false)}
+                portal
+                align="end"
+                selectedId={activeMarketFilter}
+                items={[
+                  { id: 'all', label: t('skills.filter.all') },
+                  ...[...marketSourceNames].map(([id, label]) => ({ id, label })),
+                ]}
+                onSelect={(id) => {
+                  setMarketFilterMenuOpen(false);
+                  setMarketFilter(id);
+                }}
+                anchor={
+                  <button
+                    type="button"
+                    className="dsm-selector is-compact"
+                    aria-haspopup="menu"
+                    aria-expanded={marketFilterMenuOpen}
+                    aria-label={t('market.source')}
+                    onClick={() => setMarketFilterMenuOpen((v) => !v)}
+                  >
+                    <span className="dsm-selector-label">{marketFilterLabel}</span>
+                    <IconChevronDownOutlineRegular size={13} aria-hidden="true" />
+                  </button>
+                }
+              />
+            </div>
+
+            <div className="dsm-toolbar-right">
+              <Tooltip label={t('common.refresh')} side="bottom" portal>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={marketLoading || marketBusy !== null}
+                  aria-label={t('common.refresh')}
+                  icon={
+                    marketLoading ? (
+                      <IconLoadingOutlineRegular size={14} className="dsm-spin" />
+                    ) : (
+                      <IconRefreshOutlineRegular size={14} />
+                    )
+                  }
+                  onClick={() => {
+                    setMarketActionError('');
+                    refreshMarket();
+                  }}
+                />
+              </Tooltip>
+            </div>
+          </div>
+
+          {staleHost || marketLoadError || marketActionError ? (
+            <div
+              className={staleHost ? 'dsm-market-notice' : 'dsm-inline-alert'}
+              role={staleHost ? 'status' : 'alert'}
+            >
+              <IconWarningOutlineRegular size={14} />
+              <span className="dsm-market-notice-text">
+                {staleHost ? t('market.restartRequired') : marketActionError || marketLoadError}
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={marketBusy !== null}
+                onClick={() => {
+                  setMarketActionError('');
+                  refreshMarket();
                 }}
               >
-                <span className="dsm-menu-item-col">
-                  <span>
-                    {ws.title}
-                    {ws.overrideCount > 0 ? ` (${ws.overrideCount})` : ''}
-                  </span>
-                  <span className="dsm-menu-item-sub">{ws.path}</span>
-                </span>
-              </MenuItemButton>
-            ))}
+                {t('common.refresh')}
+              </Button>
+            </div>
+          ) : null}
 
-            <MenuItemButton
-              icon={<IconProjectAddOutlineRegular size={14} />}
-              onSelect={() => {
-                setScopeMenuOpen(false);
-                setShowAddWs(true);
-              }}
-            >
-              {t('skills.scope.addWorkspace')}
-            </MenuItemButton>
-          </Menu>
-        </div>
-      </div>
+          {marketLoading && marketItems === null && !marketLoadError && !staleHost ? (
+            <div className="dsm-empty">{t('common.loading')}</div>
+          ) : visibleMarketSkills.length === 0 ? (
+            <div className="dsm-empty">{t('market.empty')}</div>
+          ) : (
+            <div className="dsm-list" aria-busy={marketBusy !== null || (marketLoading && marketItems === null)}>
+              {visibleMarketSkills.map((item) => (
+                <div key={item.id} className="dsm-item">
+                  <div className="dsm-row">
+                    <div className="dsm-row-text">
+                      <span className="dsm-row-title-line">
+                        <span className="dsm-row-title">{item.name}</span>
+                        <Tag tone="outline">{marketSourceNames.get(item.source) ?? item.source}</Tag>
+                        {item.requiresAdaptation ? <Tag tone="outline">{t('market.adaptation')}</Tag> : null}
+                      </span>
+                      {item.description ? <span className="dsm-row-desc">{item.description}</span> : null}
+                      <a
+                        className="dsm-market-link dsm-mono"
+                        href={marketSkillUrl(item)}
+                        target="_blank"
+                        rel="noreferrer noopener"
+                      >
+                        {item.repository}@{item.revision.slice(0, 7)}
+                      </a>
+                    </div>
 
-      {/* Row 2: Compact search, filter selector pill, and primary actions */}
-      <div className="dsm-toolbar">
-        <div className="dsm-toolbar-left">
-          <Input
-            type="search"
-            className="dsm-search"
-            icon={<IconSearchOutlineRegular size={14} />}
-            placeholder={t('skills.searchPlaceholder')}
-            aria-label={t('skills.searchPlaceholder')}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-
-          <Menu
-            open={filterMenuOpen}
-            onClose={() => setFilterMenuOpen(false)}
-            portal
-            align="start"
-            selectedId={filterTab}
-            items={[
-              { id: 'all', label: t('skills.filter.all') },
-              ...(selectedWorkspace ? [{ id: 'workspace', label: t('skills.filter.workspace') }] : []),
-              { id: 'user', label: t('skills.filter.user') },
-              { id: 'builtin', label: t('skills.filter.builtin') },
-              { id: 'disabled', label: t('skills.filter.disabled') },
-            ]}
-            onSelect={(id) => {
-              setFilterMenuOpen(false);
-              setFilterTab(id as SkillFilterTab);
-            }}
-            anchor={
-              <button
-                type="button"
-                className="dsm-selector is-compact"
-                aria-haspopup="menu"
-                aria-expanded={filterMenuOpen}
-                onClick={() => setFilterMenuOpen((v) => !v)}
-              >
-                <span className="dsm-selector-label">{filterLabel}</span>
-                <IconChevronDownOutlineRegular size={13} aria-hidden="true" />
-              </button>
-            }
-          />
-        </div>
-
-        <div className="dsm-toolbar-right">
-          <Tooltip label={t('common.refresh')} side="bottom" portal>
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={loading}
-              aria-label={t('common.refresh')}
-              icon={
-                loading ? (
-                  <IconLoadingOutlineRegular size={14} className="dsm-spin" />
-                ) : (
-                  <IconRefreshOutlineRegular size={14} />
-                )
-              }
-              onClick={() => {
-                setLoading(true);
-                void loadCatalog(selectedWorkspace);
-              }}
-            />
-          </Tooltip>
-        </div>
-      </div>
-
-      {error ? (
-        <div className="dsm-inline-alert" role="alert">
-          <IconWarningOutlineRegular size={14} />
-          <span>{error}</span>
-        </div>
-      ) : null}
-
-      {catalog && catalog.diagnostics.length > 0 ? (
-        <div className="dsm-inline-alert" role="status">
-          <IconWarningOutlineRegular size={14} />
-          <span>
-            {t('skills.diagnostics.title', { count: catalog.diagnostics.length })}:{' '}
-            {catalog.diagnostics.map((d) => `${d.path} (${d.message})`).join(' · ')}
-          </span>
-        </div>
-      ) : null}
-
-      {/* Flat hairline-separated skill rows */}
-      {loading && !catalog ? (
-        <div className="dsm-empty">{t('common.loading')}</div>
-      ) : groupedSkills.length === 0 ? (
-        <div className="dsm-empty">{t('skills.empty')}</div>
-      ) : (
-        groupedSkills.map((group) => (
-          <React.Fragment key={group.id}>
-            {groupedSkills.length > 1 ? (
-              <div className="dsm-group-heading">
-                {t(`skills.group.${group.id}`)} ({group.items.length})
-              </div>
-            ) : null}
-            <div className="dsm-list">
-              {group.items.map((skill) => (
-                <SkillRow
-                  key={skill.key}
-                  skill={skill}
-                  selectedWorkspace={selectedWorkspace}
-                  expanded={expandedKey === skill.key}
-                  detail={detailMap[skill.key]}
-                  detailLoading={detailLoading === skill.key}
-                  busy={busyKey === skill.key}
-                  t={t}
-                  onToggleDetail={(s) => void handleToggleDetail(s)}
-                  onToggleGlobal={(s, en) => void handleToggleGlobal(s, en)}
-                  onSetOverride={(s, ov) => void handleSetOverride(s, ov)}
-                  onOpenDir={(p) => void handleOpenDir(p)}
-                  onRequestUninstall={(s) => setUninstallTarget(s)}
-                />
+                    <div className="dsm-row-controls">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={staleHost || item.installed || marketBusy !== null}
+                        onClick={() => void handleInstallMarketSkill(item)}
+                      >
+                        {item.installed
+                          ? t('market.installed')
+                          : marketBusy === item.id
+                            ? t('common.loading')
+                            : t('market.install')}
+                      </Button>
+                    </div>
+                  </div>
+                </div>
               ))}
             </div>
-          </React.Fragment>
-        ))
+          )}
+        </>
       )}
+
+      {/* Manage Market Sources Modal */}
+      <Modal
+        open={showSourcesModal}
+        onClose={() => setShowSourcesModal(false)}
+        title={t('market.manageSources')}
+        closeLabel={t('common.cancel')}
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setShowSourcesModal(false)}>
+              {t('common.cancel')}
+            </Button>
+            <Button
+              variant="primary"
+              disabled={marketBusy !== null || !sourceRepoInput.trim()}
+              onClick={() => void handleAddMarketSource()}
+            >
+              {marketBusy === '__add_source__' ? t('common.loading') : t('market.addSource')}
+            </Button>
+          </>
+        }
+      >
+        <div className="dsm-form">
+          <div className="dsm-field">
+            <label className="dsm-label">{t('market.repositoryLabel')}</label>
+            <Input
+              value={sourceRepoInput}
+              placeholder="owner/repository"
+              onChange={(e) => setSourceRepoInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && sourceRepoInput.trim()) void handleAddMarketSource();
+              }}
+            />
+          </div>
+          <div className="dsm-field">
+            <label className="dsm-label">{t('market.directoryLabel')}</label>
+            <Input
+              value={sourceDirInput}
+              placeholder="skills"
+              onChange={(e) => setSourceDirInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && sourceRepoInput.trim()) void handleAddMarketSource();
+              }}
+            />
+          </div>
+
+          {sourceModalError ? (
+            <div className="dsm-inline-alert" role="alert">
+              <IconWarningOutlineRegular size={14} />
+              <span>{sourceModalError}</span>
+            </div>
+          ) : null}
+
+          {marketSources && marketSources.length > 0 ? (
+            <div className="dsm-list dsm-source-list">
+              {marketSources.map((source) => (
+                <div key={source.id} className="dsm-row dsm-source-row">
+                  <div className="dsm-row-text">
+                    <span className="dsm-row-title">{marketSourceNames.get(source.id)}</span>
+                    <span className="dsm-row-meta">
+                      {source.revision.slice(0, 7)} · {t('market.sourceAdded', { count: source.skills.length })}
+                    </span>
+                  </div>
+                  <div className="dsm-row-controls">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      icon={<IconTrashOutlineRegular size={14} />}
+                      disabled={marketBusy !== null}
+                      onClick={() => void handleRemoveMarketSource(source.id)}
+                    >
+                      {t('market.removeSource')}
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      </Modal>
 
       {/* Add Workspace Modal */}
       <Modal
