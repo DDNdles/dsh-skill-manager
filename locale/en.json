@@ -147,7 +147,9 @@
     "installed": "Already present",
     "restartRequired": "The market is updated, but the DSH host is still on the old version. Browse now; quit and reopen DSH to install.",
     "installDone": "Installed global skill “{name}”.",
-    "loadMore": "Show more ({count} remaining)"
+    "prevPage": "Previous",
+    "nextPage": "Next",
+    "pageSummary": "Page {page} of {totalPages} · {total} skills"
   },
   "mcp": {
     "title": "MCP Servers",

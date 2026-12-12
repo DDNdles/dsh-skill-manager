@@ -147,7 +147,9 @@
     "installed": "既に存在",
     "restartRequired": "マーケットは更新されましたが、DSH ホストは旧バージョンです。インストールするには DSH を完全に終了して開き直してください。",
     "installDone": "グローバルスキル「{name}」をインストールしました。",
-    "loadMore": "さらに表示（残り {count} 件）"
+    "prevPage": "前へ",
+    "nextPage": "次へ",
+    "pageSummary": "{page} / {totalPages} ページ · 全 {total} 件"
   },
   "mcp": {
     "title": "MCP サーバー管理",

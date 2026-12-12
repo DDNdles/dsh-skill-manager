@@ -27,6 +27,7 @@ const MUTATING_ENDPOINTS = new Set([
 
 const OWNER_ENDPOINTS = new Set([
   'listMarketSkills',
+  'listMarketSkillsPage',
   'installMarketSkill',
   'listMarketRepositories',
   'addMarketRepository',
@@ -89,6 +90,15 @@ export class SkillManagerRpcService extends TypertRemoteService {
       switch (endpoint) {
         case 'listMarketSkills':
           return await this.skillMarket.list({ refresh: payload.refresh === true, signal });
+        case 'listMarketSkillsPage':
+          return await this.skillMarket.listPage({
+            page: typeof payload.page === 'number' ? payload.page : undefined,
+            pageSize: typeof payload.pageSize === 'number' ? payload.pageSize : undefined,
+            source: typeof payload.source === 'string' ? payload.source : undefined,
+            query: typeof payload.query === 'string' ? payload.query : undefined,
+            refresh: payload.refresh === true,
+            signal,
+          });
         case 'installMarketSkill':
           return await this.skillMarket.install(typeof payload.id === 'string' ? payload.id : '', signal);
         case 'listMarketRepositories':

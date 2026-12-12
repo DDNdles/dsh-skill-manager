@@ -17,6 +17,8 @@ export const AWESOME_DSH_SKILLS_ENDPOINTS = [
 
 export const MAX_MARKET_SOURCES = 12;
 export const MAX_SOURCE_SKILLS = 200;
+export const DEFAULT_MARKET_PAGE_SIZE = 20;
+export const MAX_MARKET_PAGE_SIZE = 50;
 const SKILL_FOLDER = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const REPOSITORY = /^[a-z0-9](?:[a-z0-9-]{0,38})\/[a-z0-9._-]{1,100}$/i;
 const GIT_BRANCH = /^[A-Za-z0-9._/-]{1,120}$/;
@@ -106,6 +108,22 @@ export interface MarketSkill {
 }
 
 export type MarketCatalogEntry = Omit<MarketSkill, 'installed'>;
+
+export interface MarketSkillListQuery {
+  page?: number;
+  pageSize?: number;
+  source?: string;
+  query?: string;
+  refresh?: boolean;
+}
+
+export interface MarketSkillPageResponse {
+  items: MarketSkill[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
 
 interface RawAwesomeDshSkillRepo {
   repo?: unknown;

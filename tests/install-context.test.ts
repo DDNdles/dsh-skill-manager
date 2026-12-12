@@ -184,7 +184,7 @@ describe('packed dsh-skill-manager in a minimal dsh context', () => {
       ...['listMcp', 'refreshMcp', 'probeMcp', 'probeAllMcp', 'probeMcpDraft', 'upsertMcp'].map(
         (endpoint) => ['call', { endpoint, payload: {} }] as const,
       ),
-      ...['listMarketSkills', 'installMarketSkill', 'listMarketRepositories', 'addMarketRepository', 'removeMarketRepository'].map(
+      ...['listMarketSkills', 'listMarketSkillsPage', 'installMarketSkill', 'listMarketRepositories', 'addMarketRepository', 'removeMarketRepository'].map(
         (endpoint) => ['call', { endpoint, payload: {} }] as const,
       ),
     ];
@@ -218,6 +218,15 @@ describe('packed dsh-skill-manager in a minimal dsh context', () => {
           expect.objectContaining({ source: 'awesome-dsh-skills', name: 'demo-skill', repository: 'demo/dsh-skill-pack' }),
         ]),
       );
+      await expect(
+        invoke('call', { endpoint: 'listMarketSkillsPage', payload: { page: 1, pageSize: 20 } }, 'owner', 'answer'),
+      ).resolves.toMatchObject({
+        total: 1,
+        page: 1,
+        pageSize: 20,
+        totalPages: 1,
+        items: [expect.objectContaining({ source: 'awesome-dsh-skills', name: 'demo-skill' })],
+      });
     } finally {
       globalThis.fetch = originalFetch;
     }

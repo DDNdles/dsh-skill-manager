@@ -147,7 +147,9 @@
     "installed": "已存在",
     "restartRequired": "技能市场已更新，但 DSH 后台仍是旧版。可以先浏览技能；完整退出并重开 DSH 后即可安装。",
     "installDone": "已安装全局技能「{name}」。",
-    "loadMore": "显示更多（剩余 {count} 个）"
+    "prevPage": "上一页",
+    "nextPage": "下一页",
+    "pageSummary": "第 {page} / {totalPages} 页 · 共 {total} 项"
   },
   "mcp": {
     "title": "MCP 服务器管理",

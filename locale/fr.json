@@ -147,7 +147,9 @@
     "installed": "Déjà présente",
     "restartRequired": "Le catalogue est à jour, mais le service DSH utilise encore l’ancienne version. Quittez et relancez DSH pour installer une compétence.",
     "installDone": "Compétence globale « {name} » installée.",
-    "loadMore": "Afficher plus ({count} restants)"
+    "prevPage": "Précédent",
+    "nextPage": "Suivant",
+    "pageSummary": "Page {page} sur {totalPages} · {total} skills"
   },
   "mcp": {
     "title": "Serveurs MCP",

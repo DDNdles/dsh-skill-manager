@@ -147,7 +147,9 @@
     "installed": "Bereits vorhanden",
     "restartRequired": "Der Marktplatz wurde aktualisiert, aber der DSH-Host läuft noch in der alten Version. Beende und öffne DSH erneut, um Skills zu installieren.",
     "installDone": "Globaler Skill „{name}“ installiert.",
-    "loadMore": "Mehr anzeigen ({count} verbleibend)"
+    "prevPage": "Zurück",
+    "nextPage": "Weiter",
+    "pageSummary": "Seite {page} von {totalPages} · {total} Skills"
   },
   "mcp": {
     "title": "MCP-Server",

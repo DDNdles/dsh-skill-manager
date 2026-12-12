@@ -147,7 +147,9 @@
     "installed": "Уже есть",
     "restartRequired": "Каталог обновлён, но служба DSH ещё использует старую версию. Для установки полностью закройте и снова откройте DSH.",
     "installDone": "Глобальный навык «{name}» установлен.",
-    "loadMore": "Показать ещё (осталось {count})"
+    "prevPage": "Назад",
+    "nextPage": "Далее",
+    "pageSummary": "Стр. {page} из {totalPages} · всего {total}"
   },
   "mcp": {
     "title": "MCP-серверы",

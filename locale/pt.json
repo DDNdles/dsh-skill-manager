@@ -147,7 +147,9 @@
     "installed": "Já existe",
     "restartRequired": "O mercado foi atualizado, mas o host do DSH ainda usa a versão anterior. Encerre e abra o DSH novamente para instalar.",
     "installDone": "Habilidade global «{name}» instalada.",
-    "loadMore": "Mostrar mais ({count} restantes)"
+    "prevPage": "Anterior",
+    "nextPage": "Próxima",
+    "pageSummary": "Página {page} de {totalPages} · {total} skills"
   },
   "mcp": {
     "title": "Servidores MCP",

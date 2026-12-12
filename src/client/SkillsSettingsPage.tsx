@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Button,
   IconChevronDownOutlineRegular,
@@ -23,7 +23,7 @@ import {
   Toast,
   Tooltip,
 } from '@deepseek-ai/dsh-client-ui-primitives';
-import type { MarketRepository, MarketSkill } from '../core/market.js';
+import type { MarketRepository, MarketSkill, MarketSkillPageResponse } from '../core/market.js';
 import type {
   SkillCatalogResponse,
   SkillDetailPayload,
@@ -39,7 +39,23 @@ type SkillFilterTab = 'all' | 'workspace' | 'user' | 'builtin' | 'disabled';
 const BUILTIN_MARKET_SOURCES: Record<string, string> = {
   'awesome-dsh-skills': 'awesome-dsh-skills',
 };
-const MARKET_PAGE_SIZE = 50;
+const MARKET_PAGE_SIZE = 20;
+
+function buildPaginationRange(page: number, totalPages: number): Array<number | 'ellipsis'> {
+  if (totalPages <= 7) {
+    return Array.from({ length: totalPages }, (_, index) => index + 1);
+  }
+  const pages: Array<number | 'ellipsis'> = [1];
+  const left = Math.max(2, page - 1);
+  const right = Math.min(totalPages - 1, page + 1);
+  if (left > 2) pages.push('ellipsis');
+  for (let current = left; current <= right; current++) {
+    pages.push(current);
+  }
+  if (right < totalPages - 1) pages.push('ellipsis');
+  pages.push(totalPages);
+  return pages;
+}
 
 function errorMessage(cause: unknown): string {
   return cause instanceof Error ? cause.message : String(cause);
@@ -289,16 +305,19 @@ export function SkillsSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
   const [newWsPath, setNewWsPath] = useState('');
   const [newWsTitle, setNewWsTitle] = useState('');
 
-  // Integrated Skill Market state
-  const [marketItems, setMarketItems] = useState<MarketSkill[] | null>(null);
+  // Integrated Skill Market state (server-side paginated)
+  const pageTopRef = useRef<HTMLDivElement | null>(null);
+  const marketForceRefreshRef = useRef(false);
+  const [marketPageData, setMarketPageData] = useState<MarketSkillPageResponse | null>(null);
   const [marketSources, setMarketSources] = useState<MarketRepository[] | null>(null);
   const [marketLoading, setMarketLoading] = useState(false);
   const [marketLoaded, setMarketLoaded] = useState(false);
-  const [marketReload, setMarketReload] = useState<{ seq: number; force: boolean }>({ seq: 0, force: false });
+  const [marketReloadSeq, setMarketReloadSeq] = useState(0);
+  const [marketPage, setMarketPage] = useState(1);
   const [marketFilter, setMarketFilter] = useState('all');
   const [marketFilterMenuOpen, setMarketFilterMenuOpen] = useState(false);
   const [marketQuery, setMarketQuery] = useState('');
-  const [marketVisibleCount, setMarketVisibleCount] = useState(MARKET_PAGE_SIZE);
+  const [debouncedMarketQuery, setDebouncedMarketQuery] = useState('');
   const [marketLoadError, setMarketLoadError] = useState('');
   const [marketActionError, setMarketActionError] = useState('');
   const [staleHost, setStaleHost] = useState(false);
@@ -313,8 +332,25 @@ export function SkillsSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
   }, []);
 
   const refreshMarket = useCallback((force = false) => {
-    setMarketReload((current) => ({ seq: current.seq + 1, force }));
+    if (force) marketForceRefreshRef.current = true;
+    setMarketReloadSeq((seq) => seq + 1);
   }, []);
+
+  useEffect(() => {
+    const trimmed = marketQuery.trim();
+    if (!trimmed) {
+      setDebouncedMarketQuery('');
+      return;
+    }
+    const timer = setTimeout(() => {
+      setDebouncedMarketQuery(trimmed);
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [marketQuery]);
+
+  useEffect(() => {
+    setMarketPage(1);
+  }, [debouncedMarketQuery, marketFilter]);
 
   const loadCatalog = useCallback(
     async (workspacePath: string | null, signal?: AbortSignal) => {
@@ -351,15 +387,29 @@ export function SkillsSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
     if (activeView !== 'market' && !marketLoaded) return;
     const controller = new AbortController();
     const signal = controller.signal;
+    const forceRefresh = marketForceRefreshRef.current;
+    marketForceRefreshRef.current = false;
     setMarketLoading(true);
     setMarketLoadError('');
     void Promise.all([
-      rpc<MarketSkill[]>(ctx, 'listMarketSkills', marketReload.force ? { refresh: true } : {}, signal),
+      rpc<MarketSkillPageResponse>(
+        ctx,
+        'listMarketSkillsPage',
+        {
+          page: marketPage,
+          pageSize: MARKET_PAGE_SIZE,
+          source: marketFilter,
+          query: debouncedMarketQuery,
+          ...(forceRefresh ? { refresh: true } : {}),
+        },
+        signal,
+      ),
       rpc<MarketRepository[]>(ctx, 'listMarketRepositories', {}, signal),
     ]).then(
-      ([skills, customSources]) => {
+      ([pageRes, customSources]) => {
         if (signal.aborted) return;
-        setMarketItems(skills);
+        setMarketPageData(pageRes);
+        if (pageRes.page !== marketPage) setMarketPage(pageRes.page);
         setMarketSources(customSources);
         setStaleHost(false);
         setMarketLoaded(true);
@@ -368,7 +418,7 @@ export function SkillsSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
       (cause: unknown) => {
         if (signal.aborted) return;
         if (
-          isMissingMarketEndpoint(cause, 'listMarketSkills') ||
+          isMissingMarketEndpoint(cause, 'listMarketSkillsPage') ||
           isMissingMarketEndpoint(cause, 'listMarketRepositories')
         ) {
           setStaleHost(true);
@@ -381,7 +431,7 @@ export function SkillsSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
       },
     );
     return () => controller.abort();
-  }, [activeView, ctx, marketLoaded, marketReload]);
+  }, [activeView, ctx, debouncedMarketQuery, marketFilter, marketLoaded, marketPage, marketReloadSeq]);
 
   const activeWorkspace = useMemo(
     () => catalog?.workspaces.find((w) => w.path === selectedWorkspace) ?? null,
@@ -579,11 +629,15 @@ export function SkillsSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
       setMarketActionError('');
       try {
         const result = await rpc<{ name: string }>(ctx, 'installMarketSkill', { id: item.id });
-        setMarketItems(
-          (current) =>
-            current?.map((skill) =>
-              skill.id === item.id || skill.name === result.name ? { ...skill, installed: true } : skill,
-            ) ?? null,
+        setMarketPageData((current) =>
+          current
+            ? {
+                ...current,
+                items: current.items.map((skill) =>
+                  skill.id === item.id || skill.name === result.name ? { ...skill, installed: true } : skill,
+                ),
+              }
+            : null,
         );
         pushToast(t('market.installDone', { name: result.name }));
         refreshMarket();
@@ -663,32 +717,24 @@ export function SkillsSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
   const marketFilterLabel =
     activeMarketFilter === 'all' ? t('skills.filter.all') : (marketSourceNames.get(activeMarketFilter) ?? t('skills.filter.all'));
 
-  const visibleMarketSkills = useMemo(() => {
-    const list = staleHost ? [] : (marketItems ?? []);
-    const needle = marketQuery.trim().toLowerCase();
-    return list.filter((skill) => {
-      if (activeMarketFilter !== 'all' && skill.source !== activeMarketFilter) return false;
-      if (!needle) return true;
-      return `${skill.name} ${skill.description} ${skill.repository} ${skill.directory} ${(skill.topics ?? []).join(' ')}`
-        .toLowerCase()
-        .includes(needle);
-    });
-  }, [activeMarketFilter, marketItems, marketQuery, staleHost]);
-
-  useEffect(() => {
-    setMarketVisibleCount(MARKET_PAGE_SIZE);
-  }, [activeMarketFilter, marketQuery]);
-
-  const pagedMarketSkills = useMemo(
-    () => visibleMarketSkills.slice(0, marketVisibleCount),
-    [marketVisibleCount, visibleMarketSkills],
+  const marketItems = staleHost ? [] : (marketPageData?.items ?? []);
+  const marketTotal = staleHost ? 0 : (marketPageData?.total ?? 0);
+  const marketTotalPages = staleHost ? 1 : (marketPageData?.totalPages ?? 1);
+  const paginationSlots = useMemo(
+    () => buildPaginationRange(marketPage, marketTotalPages),
+    [marketPage, marketTotalPages],
   );
+
+  const handleChangeMarketPage = useCallback((nextPage: number) => {
+    setMarketPage(nextPage);
+    pageTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, []);
 
   const filterLabel = t(`skills.filter.${filterTab}`);
   const summary = catalog?.summary;
 
   return (
-    <div className="dsm" data-testid="dsh-skill-manager-skills">
+    <div ref={pageTopRef} className="dsm" data-testid="dsh-skill-manager-skills">
       {/* Row 1: View switch (Installed / Skill Market) + contextual right control */}
       <div className="dsm-row">
         <SegmentedControl
@@ -1017,14 +1063,14 @@ export function SkillsSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
             </div>
           ) : null}
 
-          {marketLoading && marketItems === null && !marketLoadError && !staleHost ? (
+          {marketLoading && marketPageData === null && !marketLoadError && !staleHost ? (
             <div className="dsm-empty">{t('common.loading')}</div>
-          ) : visibleMarketSkills.length === 0 ? (
+          ) : marketItems.length === 0 ? (
             <div className="dsm-empty">{t('market.empty')}</div>
           ) : (
             <>
-              <div className="dsm-list" aria-busy={marketBusy !== null || (marketLoading && marketItems === null)}>
-                {pagedMarketSkills.map((item) => (
+              <div className="dsm-list" aria-busy={marketBusy !== null || marketLoading}>
+                {marketItems.map((item) => (
                   <div key={item.id} className="dsm-item">
                     <div className="dsm-row">
                       <div className="dsm-row-text">
@@ -1074,16 +1120,59 @@ export function SkillsSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
                 ))}
               </div>
 
-              {visibleMarketSkills.length > marketVisibleCount ? (
-                <div className="dsm-market-more">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setMarketVisibleCount((count) => count + MARKET_PAGE_SIZE)}
-                  >
-                    {t('market.loadMore', { count: visibleMarketSkills.length - marketVisibleCount })}
-                  </Button>
-                </div>
+              {marketTotal > 0 ? (
+                <nav className="dsm-pagination" aria-label={t('market.title')}>
+                  <span className="dsm-row-meta">
+                    {t('market.pageSummary', {
+                      page: marketPage,
+                      totalPages: marketTotalPages,
+                      total: marketTotal,
+                    })}
+                  </span>
+
+                  {marketTotalPages > 1 ? (
+                    <div className="dsm-pagination-controls">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={marketLoading || marketPage <= 1}
+                        onClick={() => handleChangeMarketPage(marketPage - 1)}
+                      >
+                        {t('market.prevPage')}
+                      </Button>
+
+                      <div className="dsm-pagination-pages">
+                        {paginationSlots.map((slot, idx) =>
+                          slot === 'ellipsis' ? (
+                            <span key={`e-${idx}`} className="dsm-page-ellipsis" aria-hidden="true">
+                              …
+                            </span>
+                          ) : (
+                            <button
+                              key={slot}
+                              type="button"
+                              className={`dsm-page-btn ${slot === marketPage ? 'is-active' : ''}`.trim()}
+                              disabled={marketLoading || slot === marketPage}
+                              aria-current={slot === marketPage ? 'page' : undefined}
+                              onClick={() => handleChangeMarketPage(slot)}
+                            >
+                              {slot}
+                            </button>
+                          ),
+                        )}
+                      </div>
+
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={marketLoading || marketPage >= marketTotalPages}
+                        onClick={() => handleChangeMarketPage(marketPage + 1)}
+                      >
+                        {t('market.nextPage')}
+                      </Button>
+                    </div>
+                  ) : null}
+                </nav>
               ) : null}
             </>
           )}

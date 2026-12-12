@@ -63,6 +63,7 @@ export function apply(ctx: any, config: SkillManagerPluginConfig = {}) {
     () => skillManager.notifySkillsChanged(),
     (input, init) => globalThis.fetch(input, init),
     store,
+    dataDir,
   );
 
   // Hook `ctx.skills` for global + per-workspace enable/disable enforcement, restored cleanly on unload.

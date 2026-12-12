@@ -4,9 +4,11 @@ import path from 'node:path';
 import { parseSkillDocument } from '../core/frontmatter.js';
 import {
   AWESOME_DSH_SKILLS_ENDPOINTS,
+  DEFAULT_MARKET_PAGE_SIZE,
   githubRepository,
   isMarketSkillDirectory,
   marketSkillName,
+  MAX_MARKET_PAGE_SIZE,
   MAX_MARKET_SOURCES,
   MAX_SOURCE_SKILLS,
   parseAwesomeDshSkillsCatalog,
@@ -15,6 +17,8 @@ import {
   type MarketCatalogEntry,
   type MarketRepository,
   type MarketSkill,
+  type MarketSkillListQuery,
+  type MarketSkillPageResponse,
 } from '../core/market.js';
 import type { SkillManagerStore } from './store.js';
 
@@ -24,8 +28,15 @@ const MAX_SKILL_BYTES = 8 * 1024 * 1024;
 const MAX_FILE_BYTES = 4 * 1024 * 1024;
 const MAX_FILES = 256;
 const UPSTREAM_TTL_MS = 10 * 60 * 1000;
+const DISK_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+const DISK_CACHE_FILE = 'market-catalog-cache.json';
 
 type BlobEntry = { relative: string; upstream: string; size: number; sha: string; mode: string };
+
+interface DiskCatalogCache {
+  fetchedAt: number;
+  entries: MarketCatalogEntry[];
+}
 
 async function readBounded(response: Response, maxBytes: number): Promise<Buffer> {
   if (!response.ok) {
@@ -135,20 +146,46 @@ async function listInstalledSkillNames(skillsRoot: string): Promise<Set<string>>
   }
 }
 
+function clampPageSize(raw?: number): number {
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return DEFAULT_MARKET_PAGE_SIZE;
+  return Math.max(1, Math.min(MAX_MARKET_PAGE_SIZE, Math.floor(raw)));
+}
+
+function clampPage(raw: number | undefined, totalPages: number): number {
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return 1;
+  return Math.max(1, Math.min(totalPages, Math.floor(raw)));
+}
+
+function matchesMarketQuery(entry: MarketCatalogEntry, needle: string): boolean {
+  if (!needle) return true;
+  if (entry.name.toLowerCase().includes(needle)) return true;
+  if (entry.repository.toLowerCase().includes(needle)) return true;
+  if (entry.directory.toLowerCase().includes(needle)) return true;
+  if (entry.description.toLowerCase().includes(needle)) return true;
+  if (entry.topics?.some((topic) => topic.toLowerCase().includes(needle))) return true;
+  return false;
+}
+
 export class SkillMarketService {
   private readonly installing = new Set<string>();
   private readonly trees = new Map<string, Promise<unknown>>();
   private readonly lifetime = new AbortController();
+  private readonly cacheFilePath: string | null;
   private upstreamCatalog: MarketCatalogEntry[] | null = null;
   private upstreamFetchedAt = 0;
   private upstreamInFlight: Promise<MarketCatalogEntry[]> | null = null;
+  private diskCacheLoaded = false;
 
   constructor(
     private readonly skillsRoot: string,
     private readonly onInstalled: () => void,
     private readonly fetchOp: typeof fetch = fetch,
     private readonly store?: SkillManagerStore,
-  ) {}
+    cacheDir?: string,
+  ) {
+    const trimmed = typeof cacheDir === 'string' ? cacheDir.trim() : '';
+    this.cacheFilePath = trimmed && trimmed !== ':memory:' ? path.join(trimmed, DISK_CACHE_FILE) : null;
+  }
 
   dispose() {
     this.lifetime.abort();
@@ -173,6 +210,44 @@ export class SkillMarketService {
     );
   }
 
+  private async readDiskCache(): Promise<void> {
+    if (this.diskCacheLoaded || !this.cacheFilePath) return;
+    this.diskCacheLoaded = true;
+    try {
+      const raw = await fs.readFile(this.cacheFilePath, 'utf8');
+      const parsed = JSON.parse(raw) as Partial<DiskCatalogCache>;
+      if (
+        typeof parsed?.fetchedAt === 'number' &&
+        Number.isFinite(parsed.fetchedAt) &&
+        Array.isArray(parsed.entries) &&
+        parsed.entries.length > 0 &&
+        Date.now() - parsed.fetchedAt < DISK_CACHE_MAX_AGE_MS
+      ) {
+        this.upstreamCatalog = parsed.entries;
+        this.upstreamFetchedAt = parsed.fetchedAt;
+      }
+    } catch {
+      // Ignore missing or corrupt cache file.
+    }
+  }
+
+  private async writeDiskCache(entries: MarketCatalogEntry[], fetchedAt: number): Promise<void> {
+    if (!this.cacheFilePath) return;
+    try {
+      await fs.mkdir(path.dirname(this.cacheFilePath), { recursive: true });
+      const tmp = `${this.cacheFilePath}.${process.pid}.${Date.now()}.tmp`;
+      await fs.writeFile(tmp, JSON.stringify({ fetchedAt, entries }), 'utf8');
+      try {
+        await fs.rename(tmp, this.cacheFilePath);
+      } catch {
+        await fs.writeFile(this.cacheFilePath, JSON.stringify({ fetchedAt, entries }), 'utf8');
+        await fs.rm(tmp, { force: true }).catch(() => undefined);
+      }
+    } catch {
+      // Non-fatal cache write failure.
+    }
+  }
+
   private async fetchUpstreamCatalog(signal: AbortSignal): Promise<MarketCatalogEntry[]> {
     let lastError: unknown;
     for (const url of AWESOME_DSH_SKILLS_ENDPOINTS) {
@@ -193,7 +268,31 @@ export class SkillMarketService {
   }
 
   private async loadUpstreamCatalog(refresh = false, requestSignal?: AbortSignal): Promise<MarketCatalogEntry[]> {
-    if (!refresh && this.upstreamCatalog && Date.now() - this.upstreamFetchedAt < UPSTREAM_TTL_MS) {
+    if (!this.upstreamCatalog) {
+      await this.readDiskCache();
+    }
+    const age = Date.now() - this.upstreamFetchedAt;
+    if (!refresh && this.upstreamCatalog && age < UPSTREAM_TTL_MS) {
+      return this.upstreamCatalog;
+    }
+    if (!refresh && this.upstreamCatalog && age < DISK_CACHE_MAX_AGE_MS) {
+      // Serve warm disk cache immediately and refresh silently in the background.
+      if (!this.upstreamInFlight) {
+        const bgSignal = AbortSignal.any([this.lifetime.signal, AbortSignal.timeout(25_000)]);
+        const bgTask = this.fetchUpstreamCatalog(bgSignal)
+          .then((entries) => {
+            const fetchedAt = Date.now();
+            this.upstreamCatalog = entries;
+            this.upstreamFetchedAt = fetchedAt;
+            void this.writeDiskCache(entries, fetchedAt);
+            return entries;
+          })
+          .catch(() => this.upstreamCatalog ?? [])
+          .finally(() => {
+            if (this.upstreamInFlight === bgTask) this.upstreamInFlight = null;
+          });
+        this.upstreamInFlight = bgTask;
+      }
       return this.upstreamCatalog;
     }
     if (!refresh && this.upstreamInFlight) {
@@ -207,9 +306,11 @@ export class SkillMarketService {
     ]);
 
     const task = this.fetchUpstreamCatalog(signal).then(
-      (entries) => {
+      async (entries) => {
+        const fetchedAt = Date.now();
         this.upstreamCatalog = entries;
-        this.upstreamFetchedAt = Date.now();
+        this.upstreamFetchedAt = fetchedAt;
+        await this.writeDiskCache(entries, fetchedAt);
         return entries;
       },
       (error) => {
@@ -236,6 +337,35 @@ export class SkillMarketService {
       ...entry,
       installed: installedNames.has(entry.name),
     }));
+  }
+
+  async listPage(options?: MarketSkillListQuery & { signal?: AbortSignal }): Promise<MarketSkillPageResponse> {
+    const sourceFilter = typeof options?.source === 'string' ? options.source.trim() : 'all';
+    const needle = typeof options?.query === 'string' ? options.query.trim().toLowerCase() : '';
+    const pageSize = clampPageSize(options?.pageSize);
+
+    const needsUpstream = !sourceFilter || sourceFilter === 'all' || sourceFilter === 'awesome-dsh-skills';
+    const [upstream, installedNames] = await Promise.all([
+      needsUpstream ? this.loadUpstreamCatalog(options?.refresh === true, options?.signal) : Promise.resolve([]),
+      listInstalledSkillNames(this.skillsRoot),
+    ]);
+
+    const combined = [...upstream, ...this.customCatalog()];
+    const filtered = combined.filter((entry) => {
+      if (sourceFilter && sourceFilter !== 'all' && entry.source !== sourceFilter) return false;
+      return matchesMarketQuery(entry, needle);
+    });
+
+    const total = filtered.length;
+    const totalPages = Math.max(1, Math.ceil(total / pageSize));
+    const page = clampPage(options?.page, totalPages);
+    const start = (page - 1) * pageSize;
+    const items: MarketSkill[] = filtered.slice(start, start + pageSize).map((entry) => ({
+      ...entry,
+      installed: installedNames.has(entry.name),
+    }));
+
+    return { items, total, page, pageSize, totalPages };
   }
 
   private async resolveRevision(repository: string, branch: string | undefined, signal: AbortSignal): Promise<string> {
@@ -350,8 +480,9 @@ export class SkillMarketService {
   }
 
   async install(id: string, requestSignal?: AbortSignal): Promise<{ name: string }> {
-    let entry = this.customCatalog().find((candidate) => candidate.id === id)
-      ?? this.upstreamCatalog?.find((candidate) => candidate.id === id);
+    let entry =
+      this.customCatalog().find((candidate) => candidate.id === id) ??
+      this.upstreamCatalog?.find((candidate) => candidate.id === id);
 
     if (!entry && id.startsWith('awesome-dsh-skills:') && this.upstreamCatalog === null) {
       const upstream = await this.loadUpstreamCatalog(false, requestSignal);

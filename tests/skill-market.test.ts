@@ -143,6 +143,19 @@ describe('skill market', () => {
     await service.list();
     expect(fetchOp.mock.calls.length).toBe(callsAfterFirstList);
 
+    // Server-side pagination slices cleanly and supports query filtering
+    const page1 = await service.listPage({ page: 1, pageSize: 1 });
+    expect(page1).toMatchObject({ total: 2, page: 1, pageSize: 1, totalPages: 2 });
+    expect(page1.items.map((item) => item.name)).toEqual(['nuwa-skill']);
+
+    const page2 = await service.listPage({ page: 2, pageSize: 1 });
+    expect(page2).toMatchObject({ total: 2, page: 2, pageSize: 1, totalPages: 2 });
+    expect(page2.items.map((item) => item.name)).toEqual(['doc-coauthoring']);
+
+    const filtered = await service.listPage({ page: 1, pageSize: 20, query: 'nuwa' });
+    expect(filtered.total).toBe(1);
+    expect(filtered.items[0]?.name).toBe('nuwa-skill');
+
     await expect(service.install('https://example.com/custom')).rejects.toThrow('Unknown');
 
     const item = catalog.find((skill) => skill.id === 'awesome-dsh-skills:demo/doc-pack/skills/doc-coauthoring')!;
@@ -210,6 +223,23 @@ describe('skill market', () => {
     const source = await service.addRepository('org/doc-coauthoring', '');
     expect(source.skills).toEqual(['']);
     expect((await service.list()).find((item) => item.source === source.id)?.name).toBe('doc-coauthoring');
+  });
+
+  test('persists upstream catalog to disk cache for instant reload', async () => {
+    const cacheDir = path.join(root, 'cache');
+    const firstFetch = upstreamFixture(manifest);
+    const first = new SkillMarketService(root, notify, firstFetch, undefined, cacheDir);
+    const initial = await first.listPage({ page: 1, pageSize: 20 });
+    expect(initial.total).toBe(2);
+
+    const offlineFetch = vi.fn<typeof fetch>(async () => {
+      throw new Error('network unavailable');
+    });
+    const second = new SkillMarketService(root, notify, offlineFetch, undefined, cacheDir);
+    const cached = await second.listPage({ page: 1, pageSize: 1 });
+    expect(cached).toMatchObject({ total: 2, page: 1, pageSize: 1, totalPages: 2 });
+    expect(cached.items[0]?.name).toBe('nuwa-skill');
+    expect(offlineFetch).not.toHaveBeenCalled();
   });
 
   test.each([
