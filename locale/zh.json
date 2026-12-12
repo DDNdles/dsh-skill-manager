@@ -135,6 +135,7 @@
     "adaptation": "需适配",
     "install": "安装到全局",
     "installed": "已存在",
+    "restartRequired": "技能市场已更新，但 DSH 后台仍是旧版。可以先浏览技能；完整退出并重开 DSH 后即可安装。",
     "installDone": "已安装全局技能「{name}」。"
   },
   "mcp": {

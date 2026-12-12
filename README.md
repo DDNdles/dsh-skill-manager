@@ -105,7 +105,7 @@ node scripts/verify-profile.mjs --profile desktop
 | --- | --- | --- |
 | **分工作区技能控制** | 设置 → 技能 | 自动同步 DSH 工作区列表并支持添加自定义目录；每个工作区独立维护「继承全局 / 强制启用 / 强制禁用」三态覆盖，支持按祖先目录匹配与一键重置 |
 | **软链安全卸载与新建** | 设置 → 技能 | 针对全局/项目技能提供行内二次确认卸载；遇到符号链接或 Windows Junction 时明确标注并仅移除链接本身，绝不删除源目录；内置 `SKILL.md` 创建表单 |
-| **技能市场** | 设置 → 技能 → 技能市场 | 从 [`anthropics/skills`](https://github.com/anthropics/skills) 和 [`openai/plugins`](https://github.com/openai/plugins) 精选技能，可筛选、搜索和查看固定提交；按需安装至全局 `.dsh/skills`。保留上游技能目录及其许可证，不执行安装脚本、不覆盖同名目录；标记「需适配」的条目可能依赖上游产品工具。 |
+| **技能市场** | 设置 → 技能 → 技能市场 | 从 [`anthropics/skills`](https://github.com/anthropics/skills) 和 [`openai/plugins`](https://github.com/openai/plugins) 精选技能，可筛选、搜索和查看固定提交；按需安装至全局 `.dsh/skills`。保留上游技能目录及其许可证，不执行安装脚本、不覆盖同名目录；标记「需适配」的条目可能依赖上游产品工具。如果更新后提示后台仍是旧版，可以继续浏览，完整重开 DSH 后再安装。 |
 | **畸形技能与遮蔽诊断** | 设置 → 技能 | 实时检测缺失 frontmatter、非法 kebab-case 名称、废弃字段与 YAML 语法错误，并提示同名高优先级技能遮蔽（Shadowed）来源 |
 | **统一 MCP 视图与编辑** | 设置 → MCP 服务器 | 同屏纳管 `mcp-manager` 托管条目、插件注册条目与 `cordis.patch.yml` 独立 `dsh-mcp-client` 条目；敏感 Header/Env 自动脱敏并完整保留 `${credential:...}` |
 | **多传输实时连通探针** | 设置 → MCP 服务器 | 一键单台或全量探活，兼容 Streamable HTTP（JSON 与 `text/event-stream` SSE）及 Stdio 子进程，展示握手耗时、发现工具列表与分类排障建议（401 鉴权 / 超时 / 拒连 / ENOENT / 协议错误） |

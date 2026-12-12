@@ -135,6 +135,7 @@
     "adaptation": "Needs adaptation",
     "install": "Install globally",
     "installed": "Already present",
+    "restartRequired": "The market is updated, but the DSH host is still on the old version. Browse now; quit and reopen DSH to install.",
     "installDone": "Installed global skill “{name}”."
   },
   "mcp": {

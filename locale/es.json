@@ -135,6 +135,7 @@
     "adaptation": "Requiere adaptación",
     "install": "Instalar globalmente",
     "installed": "Ya existe",
+    "restartRequired": "El mercado está actualizado, pero el host de DSH sigue en la versión anterior. Cierra DSH por completo y vuelve a abrirlo para instalar.",
     "installDone": "Habilidad global «{name}» instalada."
   },
   "mcp": {

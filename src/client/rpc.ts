@@ -22,6 +22,13 @@ export function unwrapRemote<T>(result: any): T {
   return result as T;
 }
 
+export function isMissingMarketEndpoint(error: unknown, endpoint: 'listMarketSkills' | 'installMarketSkill'): boolean {
+  return error instanceof Error && (
+    error.message === `Unknown dshSkillManager endpoint "${endpoint}".` ||
+    (error instanceof RemoteCallError && error.code === 'gateway/invocation-unavailable')
+  );
+}
+
 function remoteNamespace(ctx: any): any {
   try {
     const remote = (typeof ctx?.get === 'function' ? ctx.get('remote') : undefined) ?? ctx?.remote;

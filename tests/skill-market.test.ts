@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { SkillMarketService } from '../src/host/skill-market.js';
+import { isMissingMarketEndpoint, unwrapRemote } from '../src/client/rpc.js';
 
 const folder = 'skills/doc-coauthoring';
 const markdown = '---\nname: doc-coauthoring\ndescription: Write docs together.\n---\n# Start here\n';
@@ -43,6 +44,21 @@ describe('skill market', () => {
     { path: `${folder}/references`, mode: '040000', type: 'tree' },
     blob('references/guide.md', reference),
   ];
+
+  test('recognizes the old-host response without treating authorization or download errors as a version mismatch', () => {
+    const response = (code: string, message: string) => {
+      try {
+        unwrapRemote({ ok: false, error: { code, message } });
+      } catch (error) {
+        return error;
+      }
+    };
+    expect(isMissingMarketEndpoint(response(
+      'skill-manager/invalid', 'Unknown dshSkillManager endpoint "listMarketSkills".',
+    ), 'listMarketSkills')).toBe(true);
+    expect(isMissingMarketEndpoint(response('skill-manager/unauthorized', 'Owner required.'), 'listMarketSkills')).toBe(false);
+    expect(isMissingMarketEndpoint(response('skill-manager/error', 'GitHub returned HTTP 503.'), 'installMarketSkill')).toBe(false);
+  });
 
   test('lists only the two curated sources offline and installs a complete pinned directory once', async () => {
     const fetchOp = fixture(manifest);

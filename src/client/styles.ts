@@ -460,7 +460,8 @@ export const SKILL_MANAGER_CSS = `
 }
 
 .dsm-market {
-  width: min(590px, 74vw);
+  width: 100%;
+  min-width: 0;
 }
 
 .dsm-market-filters, .dsm-market-list, .dsm-market-copy {
@@ -472,6 +473,21 @@ export const SKILL_MANAGER_CSS = `
 .dsm-market-list {
   max-height: min(48vh, 460px);
   overflow-y: auto;
+}
+
+.dsm-market-filters > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.dsm-market-notice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding: 8px 0;
+  color: var(--dsw-alias-label-secondary);
+  overflow-wrap: anywhere;
 }
 
 .dsm-market-card {
@@ -492,7 +508,9 @@ export const SKILL_MANAGER_CSS = `
 }
 
 .dsm-market-link {
-  width: fit-content;
+  justify-self: start;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   color: inherit;
   font-size: 11px;
   text-decoration: underline;

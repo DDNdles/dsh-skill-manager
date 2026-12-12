@@ -135,6 +135,7 @@
     "adaptation": "Anpassung nötig",
     "install": "Global installieren",
     "installed": "Bereits vorhanden",
+    "restartRequired": "Der Marktplatz wurde aktualisiert, aber der DSH-Host läuft noch in der alten Version. Beende und öffne DSH erneut, um Skills zu installieren.",
     "installDone": "Globaler Skill „{name}“ installiert."
   },
   "mcp": {

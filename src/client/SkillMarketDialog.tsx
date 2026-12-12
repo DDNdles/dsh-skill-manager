@@ -2,8 +2,8 @@ import React, { useEffect, useState } from 'react';
 import {
   Button, IconSearchOutlineRegular, Input, Modal, SegmentedControl, Tag,
 } from '@deepseek-ai/dsh-client-ui-primitives';
-import type { MarketSkill, MarketSource } from '../core/market.js';
-import { rpc } from './rpc.js';
+import { MARKET_CATALOG, type MarketSkill, type MarketSource } from '../core/market.js';
+import { isMissingMarketEndpoint, rpc } from './rpc.js';
 
 type Translator = (key: string, params?: Record<string, unknown>) => string;
 const SOURCE_LABELS: Record<MarketSource, string> = { anthropic: 'Anthropic', openai: 'OpenAI' };
@@ -19,19 +19,29 @@ export function SkillMarketDialog({ ctx, t, onClose, onInstalled }: {
   const [filter, setFilter] = useState<SourceFilter>('all');
   const [query, setQuery] = useState('');
   const [error, setError] = useState('');
+  const [staleHost, setStaleHost] = useState(false);
+  const [reload, setReload] = useState(0);
   const [installing, setInstalling] = useState<string | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
     void rpc<MarketSkill[]>(ctx, 'listMarketSkills', {}, controller.signal).then(
-      (result) => { if (!controller.signal.aborted) setItems(result); },
-      (cause: unknown) => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : String(cause)); },
+      (result) => {
+        if (controller.signal.aborted) return;
+        setItems(result);
+        setStaleHost(false);
+      },
+      (cause: unknown) => {
+        if (controller.signal.aborted) return;
+        if (isMissingMarketEndpoint(cause, 'listMarketSkills')) setStaleHost(true);
+        else setError(cause instanceof Error ? cause.message : String(cause));
+      },
     );
     return () => controller.abort();
-  }, [ctx]);
+  }, [ctx, reload]);
 
   const install = async (skill: MarketSkill) => {
-    if (installing !== null) return;
+    if (installing !== null || staleHost) return;
     setInstalling(skill.id);
     setError('');
     try {
@@ -39,14 +49,16 @@ export function SkillMarketDialog({ ctx, t, onClose, onInstalled }: {
       setItems((current) => current?.map((item) => item.id === skill.id ? { ...item, installed: true } : item) ?? null);
       onInstalled(result.name);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+      if (isMissingMarketEndpoint(cause, 'installMarketSkill')) setStaleHost(true);
+      else setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
       setInstalling(null);
     }
   };
 
   const needle = query.trim().toLowerCase();
-  const visible = items?.filter((item) => (filter === 'all' || item.source === filter) &&
+  const visible = (staleHost ? MARKET_CATALOG.map((item) => ({ ...item, installed: false })) : items)
+    ?.filter((item) => (filter === 'all' || item.source === filter) &&
     `${item.name} ${item.description} ${item.repository}`.toLowerCase().includes(needle));
 
   return (
@@ -79,9 +91,19 @@ export function SkillMarketDialog({ ctx, t, onClose, onInstalled }: {
             icon={<IconSearchOutlineRegular size={14} />}
           />
         </div>
-        {error ? <div className="dsm-inline-alert" role="alert">{error}</div> : null}
-        <div className="dsm-market-list" aria-busy={installing !== null || (!error && items === null)}>
-          {items === null && !error ? <span className="dsm-row-meta">{t('common.loading')}</span> : null}
+        {staleHost || error ? (
+          <div className="dsm-market-notice">
+            <span role="status">{staleHost ? t('market.restartRequired') : error}</span>
+            <Button variant="outline" size="sm" onClick={() => {
+              setError('');
+              setStaleHost(false);
+              setItems(null);
+              setReload((current) => current + 1);
+            }}>{t('common.refresh')}</Button>
+          </div>
+        ) : null}
+        <div className="dsm-market-list" aria-busy={installing !== null || (!error && !staleHost && items === null)}>
+          {items === null && !error && !staleHost ? <span className="dsm-row-meta">{t('common.loading')}</span> : null}
           {visible?.length === 0 ? <span className="dsm-row-meta">{t('market.empty')}</span> : null}
           {visible?.map((item) => (
             <div key={item.id} className="dsm-market-card">
@@ -102,7 +124,7 @@ export function SkillMarketDialog({ ctx, t, onClose, onInstalled }: {
               <Button
                 variant="outline"
                 size="sm"
-                disabled={item.installed || installing !== null}
+                disabled={staleHost || item.installed || installing !== null}
                 onClick={() => void install(item)}
               >
                 {item.installed ? t('market.installed') : installing === item.id ? t('common.loading') : t('market.install')}
