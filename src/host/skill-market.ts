@@ -2,7 +2,11 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { parseSkillDocument } from '../core/frontmatter.js';
-import { MARKET_CATALOG, type MarketSkill, type MarketSource } from '../core/market.js';
+import {
+  githubRepository, isMarketSkillDirectory, marketSkillName, MARKET_CATALOG, MAX_MARKET_SOURCES, MAX_SOURCE_SKILLS,
+  repositoryDirectory, repositorySourceId, type MarketRepository, type MarketSkill,
+} from '../core/market.js';
+import type { SkillManagerStore } from './store.js';
 
 const MAX_TREE_BYTES = 8 * 1024 * 1024;
 const MAX_SKILL_BYTES = 8 * 1024 * 1024;
@@ -39,6 +43,7 @@ function safePath(relative: string): boolean {
     part.length > 0 &&
     part !== '.' &&
     part !== '..' &&
+    part.toLowerCase() !== '.git' &&
     !/[<>:"\\|?*\u0000-\u001f]|[. ]$/.test(part) &&
     !/^(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/i.test(part),
   );
@@ -47,7 +52,7 @@ function safePath(relative: string): boolean {
 function manifestFor(tree: unknown, directory: string): BlobEntry[] {
   const payload = tree as { truncated?: boolean; tree?: unknown[] } | null;
   if (payload?.truncated || !Array.isArray(payload?.tree)) throw new Error('GitHub returned an incomplete skill tree.');
-  const prefix = `${directory}/`;
+  const prefix = directory ? `${directory}/` : '';
   const paths = new Map<string, string>();
   const files: BlobEntry[] = [];
   let bytes = 0;
@@ -80,6 +85,19 @@ function manifestFor(tree: unknown, directory: string): BlobEntry[] {
   return files;
 }
 
+function discoverSkills(tree: unknown, repository: string, directory: string): string[] {
+  const payload = tree as { truncated?: boolean; tree?: Array<Record<string, unknown>> } | null;
+  if (payload?.truncated || !Array.isArray(payload?.tree)) throw new Error('GitHub returned an incomplete repository tree.');
+  return [...new Set(payload.tree.flatMap((entry) => {
+    if (entry.type !== 'blob' || !['100644', '100755'].includes(String(entry.mode)) || typeof entry.path !== 'string') return [];
+    if (entry.path === 'SKILL.md') return !directory && isMarketSkillDirectory(marketSkillName(repository, '')) ? [''] : [];
+    if (!entry.path.endsWith('/SKILL.md')) return [];
+    const skillDir = entry.path.slice(0, -'/SKILL.md'.length);
+    if (directory && skillDir !== directory && !skillDir.startsWith(`${directory}/`)) return [];
+    return isMarketSkillDirectory(skillDir) ? [skillDir] : [];
+  }))].sort();
+}
+
 async function exists(file: string): Promise<boolean> {
   return fs.lstat(file).then(() => true, (error: NodeJS.ErrnoException) => {
     if (error.code === 'ENOENT') return false;
@@ -89,13 +107,14 @@ async function exists(file: string): Promise<boolean> {
 
 export class SkillMarketService {
   private readonly installing = new Set<string>();
-  private readonly trees = new Map<MarketSource, Promise<unknown>>();
+  private readonly trees = new Map<string, Promise<unknown>>();
   private readonly lifetime = new AbortController();
 
   constructor(
     private readonly skillsRoot: string,
     private readonly onInstalled: () => void,
     private readonly fetchOp: typeof fetch = fetch,
+    private readonly store?: SkillManagerStore,
   ) {}
 
   dispose() {
@@ -103,14 +122,67 @@ export class SkillMarketService {
   }
 
   async list(): Promise<MarketSkill[]> {
-    return Promise.all(MARKET_CATALOG.map(async (entry) => ({
+    return Promise.all(this.catalog().map(async (entry) => ({
       ...entry,
       installed: await exists(path.join(this.skillsRoot, entry.name)),
     })));
   }
 
-  private async tree(entry: CatalogEntry, signal: AbortSignal): Promise<unknown> {
-    const cached = this.trees.get(entry.source);
+  repositories(): MarketRepository[] {
+    return this.store?.getState().marketRepositories ?? [];
+  }
+
+  private catalog(): CatalogEntry[] {
+    return [...MARKET_CATALOG, ...this.repositories().flatMap((source) =>
+      source.skills.map((directory): CatalogEntry => ({
+        id: `${source.id}/${directory}`,
+        source: source.id,
+        name: marketSkillName(source.repository, directory),
+        description: '',
+        repository: source.repository,
+        revision: source.revision,
+        directory,
+        requiresAdaptation: true,
+      })),
+    )];
+  }
+
+  async addRepository(input: string, folder: string, requestSignal?: AbortSignal): Promise<MarketRepository> {
+    if (!this.store) throw new Error('Custom skill sources are not available.');
+    const repository = githubRepository(input);
+    const directory = repositoryDirectory(folder);
+    if (!repository || directory === undefined) throw new Error('Enter a public GitHub repository and an optional relative skill folder.');
+    const id = repositorySourceId(repository, directory);
+    if (this.repositories().some((source) => source.id === id)) throw new Error('This market source already exists.');
+    if (this.repositories().length >= MAX_MARKET_SOURCES) throw new Error('The custom market source limit has been reached.');
+    const signal = AbortSignal.any([this.lifetime.signal, AbortSignal.timeout(15_000), ...(requestSignal ? [requestSignal] : [])]);
+    const response = await this.fetchOp(`https://api.github.com/repos/${repository}/commits?per_page=1`, { redirect: 'error', signal });
+    const commits = JSON.parse((await readBounded(response, 512 * 1024)).toString('utf8')) as Array<{ sha?: string }>;
+    const revision = commits[0]?.sha;
+    if (!revision || !/^[a-f0-9]{40}$/.test(revision)) throw new Error('Could not resolve the repository’s default branch.');
+    const skills = discoverSkills(await this.tree({ repository, revision }, signal), repository, directory);
+    if (!skills.length) throw new Error('No supported SKILL.md directories found in this repository or folder.');
+    if (skills.length > MAX_SOURCE_SKILLS) throw new Error('Too many skills in this repository. Enter a narrower skill folder.');
+    const source = { id, repository, directory, revision, skills };
+    signal.throwIfAborted();
+    this.store.update((state) => {
+      if (state.marketRepositories.some((existing) => existing.id === id)) throw new Error('This market source already exists.');
+      if (state.marketRepositories.length >= MAX_MARKET_SOURCES) throw new Error('The custom market source limit has been reached.');
+      return { ...state, marketRepositories: [...state.marketRepositories, source] };
+    });
+    return source;
+  }
+
+  removeRepository(id: string): void {
+    this.store?.update((state) => ({
+      ...state,
+      marketRepositories: state.marketRepositories.filter((source) => source.id !== id),
+    }));
+  }
+
+  private async tree(entry: Pick<CatalogEntry, 'repository' | 'revision'>, signal: AbortSignal): Promise<unknown> {
+    const key = `${entry.repository}/${entry.revision}`;
+    const cached = this.trees.get(key);
     if (cached) return cached;
     const pending = (async () => {
       const response = await this.fetchOp(`https://api.github.com/repos/${entry.repository}/git/trees/${entry.revision}?recursive=1`, {
@@ -119,11 +191,12 @@ export class SkillMarketService {
       });
       return JSON.parse((await readBounded(response, MAX_TREE_BYTES)).toString('utf8'));
     })();
-    this.trees.set(entry.source, pending);
+    if (this.trees.size >= 16) this.trees.delete(this.trees.keys().next().value!);
+    this.trees.set(key, pending);
     try {
       return await pending;
     } catch (error) {
-      this.trees.delete(entry.source);
+      if (this.trees.get(key) === pending) this.trees.delete(key);
       throw error;
     }
   }
@@ -154,7 +227,7 @@ export class SkillMarketService {
   }
 
   async install(id: string, requestSignal?: AbortSignal): Promise<{ name: string }> {
-    const entry = MARKET_CATALOG.find((candidate) => candidate.id === id);
+    const entry = this.catalog().find((candidate) => candidate.id === id);
     if (!entry) throw new Error('Unknown skill market entry.');
     if (this.installing.size > 0) throw new Error('A skill market installation is already in progress.');
     const signal = AbortSignal.any([this.lifetime.signal, AbortSignal.timeout(120_000), ...(requestSignal ? [requestSignal] : [])]);

@@ -51,7 +51,7 @@
 | **策略与解析引擎** | `src/core/policy.ts` + `frontmatter.ts` + `mcp-validate.ts` | 跨平台规范路径与 `fs:<baseDir>:<name>` 技能键、工作区精确/祖先前缀覆盖解析、`SKILL.md` 前置 YAML 校验与诊断、MCP 命名/敏感头脱敏（保留 `${credential:...}`）、故障分类与 `mcpServers` JSON 导入 |
 | **技能宿主治理** | `src/host/skill-manager.ts` + `store.ts` | 通过 `ctx.effect` 无损包覆 `ctx.skills.snapshot`/`list`/`get` 并注册空同步 Provider 触发 `control.invalidate()`；扫描全局与项目 `.dsh/skills` / `.agents/skills` 及内置预设技能；内置 `lstat` 软链/Junction 保护卸载与原子状态落盘 |
 | **MCP 桥接与探活** | `src/host/mcp-manager.ts` + `mcp-probe.ts` | 统一纳管 `mcp-manager` 托管服务器与 `cordis.patch.yml` 独立 `@deepseek-ai/dsh-mcp-client` 条目（如 Magpie）；三级探活链（`mcpManager.probe` → `dsh-mcp-client` → 原生 JSON-RPC 2.0 HTTP JSON/SSE + Stdio 分页 `tools/list`） |
-| **原生双设置页** | `src/client/SkillsSettingsPage.tsx` + `McpSettingsPage.tsx` + `src/host/rpc.ts` | 在原生设置左侧导航注册「技能（order 24）」与「MCP 服务器（order 25）」两页，经 `dshSkillManager` Typert RPC 通讯并校验会话 Owner 权限 |
+| **原生设置页** | `src/client/SkillMarketPage.tsx` + `SkillsSettingsPage.tsx` + `McpSettingsPage.tsx` | 市场登记为独立的顶部入口，技能和 MCP 管理页维持原有位置，通过 `dshSkillManager` Typert RPC 与宿主通信 |
 
 <img alt="02" src=".github/assets/route-02.svg" width="100%" />
 
@@ -105,7 +105,7 @@ node scripts/verify-profile.mjs --profile desktop
 | --- | --- | --- |
 | **分工作区技能控制** | 设置 → 技能 | 自动同步 DSH 工作区列表并支持添加自定义目录；每个工作区独立维护「继承全局 / 强制启用 / 强制禁用」三态覆盖，支持按祖先目录匹配与一键重置 |
 | **软链安全卸载与新建** | 设置 → 技能 | 针对全局/项目技能提供行内二次确认卸载；遇到符号链接或 Windows Junction 时明确标注并仅移除链接本身，绝不删除源目录；内置 `SKILL.md` 创建表单 |
-| **技能市场** | 设置 → 技能 → 技能市场 | 从 [`anthropics/skills`](https://github.com/anthropics/skills) 和 [`openai/plugins`](https://github.com/openai/plugins) 精选技能，可筛选、搜索和查看固定提交；按需安装至全局 `.dsh/skills`。保留上游技能目录及其许可证，不执行安装脚本、不覆盖同名目录；标记「需适配」的条目可能依赖上游产品工具。如果更新后提示后台仍是旧版，可以继续浏览，完整重开 DSH 后再安装。 |
+| **技能市场** | 设置顶部 → 技能市场 | 左边查看已安装的全局技能，右边浏览市场。默认提供 [`anthropics/skills`](https://github.com/anthropics/skills) 和 [`openai/plugins`](https://github.com/openai/plugins)；通过「管理来源」添加公开 GitHub 仓库，可指定子目录。添加时列出 `SKILL.md` 并固定提交，只有点击「安装到全局」才下载技能；移除来源不会卸载技能。 |
 | **畸形技能与遮蔽诊断** | 设置 → 技能 | 实时检测缺失 frontmatter、非法 kebab-case 名称、废弃字段与 YAML 语法错误，并提示同名高优先级技能遮蔽（Shadowed）来源 |
 | **统一 MCP 视图与编辑** | 设置 → MCP 服务器 | 同屏纳管 `mcp-manager` 托管条目、插件注册条目与 `cordis.patch.yml` 独立 `dsh-mcp-client` 条目；敏感 Header/Env 自动脱敏并完整保留 `${credential:...}` |
 | **多传输实时连通探针** | 设置 → MCP 服务器 | 一键单台或全量探活，兼容 Streamable HTTP（JSON 与 `text/event-stream` SSE）及 Stdio 子进程，展示握手耗时、发现工具列表与分类排障建议（401 鉴权 / 超时 / 拒连 / ENOENT / 协议错误） |
@@ -129,7 +129,7 @@ dsh-skill-manager/
 ├── src/
 │   ├── core/                     # 纯领域模块：类型定义、工作区覆盖策略、SKILL.md 前置解析、MCP 校验与故障分类
 │   ├── host/                     # Cordis 宿主入口、状态原子存储、ctx.skills 治理、MCP 桥接、三级连通探针与 RPC
-│   └── client/                   # 双原生设置页（SkillsSettingsPage / McpSettingsPage）、DSH 样式表与 RPC/多语言封装
+│   └── client/                   # 技能市场、技能、MCP 设置页，DSH 样式表与 RPC/多语言封装
 ├── locale/                       # 8 门 DSH 界面语言包（zh / en / ja / de / es / fr / pt / ru）
 ├── docs/                         # DSH 插件详情页文档与矢量预览图（DETAIL.zh.md / DETAIL.md / preview*.svg）
 ├── scripts/                      # build / verify / verify-profile

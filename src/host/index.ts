@@ -58,7 +58,7 @@ export function apply(ctx: any, config: SkillManagerPluginConfig = {}) {
   const store = new SkillManagerStore(dataDir);
   const skillManager = new SkillManagerService(ctx, store, { dshHome, agentsHome });
   const mcpManager = new McpManagerBridgeService(ctx);
-  const skillMarket = new SkillMarketService(skillManager.dshSkillsDir, () => skillManager.notifySkillsChanged());
+  const skillMarket = new SkillMarketService(skillManager.dshSkillsDir, () => skillManager.notifySkillsChanged(), fetch, store);
 
   // Hook `ctx.skills` for global + per-workspace enable/disable enforcement, restored cleanly on unload.
   ctx.effect(() => skillManager.install(), 'dsh-skill-manager: skill visibility enforcement');

@@ -4,7 +4,7 @@
   <rect x="16" y="16" width="298" height="256" rx="14" fill="#ffffff" stroke="#e5e7eb" stroke-width="0.75"/>
   <text x="34" y="42" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" font-size="13" font-weight="500" fill="#111827">技能</text>
   <rect x="218" y="26" width="78" height="22" rx="7" fill="#f3f6fb" stroke="#dbe5f5"/>
-  <text x="237" y="41" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" font-size="10" fill="#1f5fc9">技能市场</text>
+  <text x="226" y="41" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" font-size="9" fill="#1f5fc9">设置 · 技能市场</text>
   <line x1="34" y1="54" x2="296" y2="54" stroke="#eef0f3" stroke-width="0.75"/>
   <!-- Row 1: Scope selector (clean single-line title, no subtitle) -->
   <text x="34" y="80" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" font-size="11.5" fill="#111827">管理范围</text>

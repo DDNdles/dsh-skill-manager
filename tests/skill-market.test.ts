@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { SkillMarketService } from '../src/host/skill-market.js';
+import { SkillManagerStore } from '../src/host/store.js';
 import { isMissingMarketEndpoint, unwrapRemote } from '../src/client/rpc.js';
 
 const folder = 'skills/doc-coauthoring';
@@ -58,6 +59,51 @@ describe('skill market', () => {
     ), 'listMarketSkills')).toBe(true);
     expect(isMissingMarketEndpoint(response('skill-manager/unauthorized', 'Owner required.'), 'listMarketSkills')).toBe(false);
     expect(isMissingMarketEndpoint(response('skill-manager/error', 'GitHub returned HTTP 503.'), 'installMarketSkill')).toBe(false);
+  });
+
+  test('persists a scoped GitHub source, installs from its pinned commit, and leaves the skill installed on removal', async () => {
+    const skillsRoot = path.join(root, 'installed');
+    const dataDir = path.join(root, 'data');
+    const revision = 'a'.repeat(40);
+    const fetchOp = vi.fn<typeof fetch>(async (input) => {
+      const url = new URL(String(input));
+      if (url.pathname.endsWith('/commits')) return Response.json([{ sha: revision }]);
+      if (url.pathname.endsWith(`/git/trees/${revision}`)) {
+        return Response.json({ tree: [...manifest, { ...manifest[0], path: 'elsewhere/test-skill/SKILL.md' }] });
+      }
+      if (url.pathname.endsWith('/SKILL.md')) return new Response(markdown);
+      return new Response(reference);
+    });
+    const first = new SkillMarketService(skillsRoot, notify, fetchOp, new SkillManagerStore(dataDir));
+    await expect(first.addRepository('https://other.example/org/skills', '')).rejects.toThrow('public GitHub');
+    await expect(first.addRepository('org/skills', '../skills')).rejects.toThrow('relative skill folder');
+    expect(fetchOp).not.toHaveBeenCalled();
+    const source = await first.addRepository('https://github.com/Org/Skills.git', 'skills');
+    expect(source).toMatchObject({ repository: 'org/skills', revision, skills: [folder] });
+    expect(notify).not.toHaveBeenCalled();
+    await expect(fs.stat(skillsRoot)).rejects.toMatchObject({ code: 'ENOENT' });
+
+    const restored = new SkillMarketService(skillsRoot, notify, fetchOp, new SkillManagerStore(dataDir));
+    expect(restored.repositories()).toEqual([source]);
+    const selected = (await restored.list()).filter((item) => item.source === source.id);
+    expect(selected).toHaveLength(1);
+    await expect(restored.install(selected[0].id)).resolves.toEqual({ name: 'doc-coauthoring' });
+    expect(fetchOp.mock.calls.slice(2).every(([url]) => String(url).includes(revision))).toBe(true);
+    restored.removeRepository(source.id);
+    expect(new SkillManagerStore(dataDir).getState().marketRepositories).toEqual([]);
+    expect(await fs.readFile(path.join(skillsRoot, 'doc-coauthoring', 'SKILL.md'), 'utf8')).toBe(markdown);
+  });
+
+  test('discovers a single skill repository with SKILL.md at its root', async () => {
+    const revision = 'b'.repeat(40);
+    const fetchOp = vi.fn<typeof fetch>(async (input) => {
+      if (new URL(String(input)).pathname.endsWith('/commits')) return Response.json([{ sha: revision }]);
+      return Response.json({ tree: [{ ...manifest[0], path: 'SKILL.md' }] });
+    });
+    const service = new SkillMarketService(root, notify, fetchOp, new SkillManagerStore(':memory:'));
+    const source = await service.addRepository('org/doc-coauthoring', '');
+    expect(source.skills).toEqual(['']);
+    expect((await service.list()).find((item) => item.source === source.id)?.name).toBe('doc-coauthoring');
   });
 
   test('lists only the two curated sources offline and installs a complete pinned directory once', async () => {

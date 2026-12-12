@@ -1,3 +1,5 @@
+import type { MarketRepository } from './market.js';
+
 export type SkillSourceBucket =
   | 'project-dsh'
   | 'project-agents'
@@ -133,6 +135,7 @@ export interface SkillManagerState {
   globalDisabled: Record<string, true>;
   workspaces: Record<string, WorkspacePolicyRecord>;
   customWorkspaces: Array<{ path: string; title?: string }>;
+  marketRepositories: MarketRepository[];
 }
 
 export interface CreateSkillInput {

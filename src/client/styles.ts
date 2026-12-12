@@ -464,6 +464,63 @@ export const SKILL_MANAGER_CSS = `
   min-width: 0;
 }
 
+.dsm-market-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 18px;
+}
+
+.dsm-market-panel,
+.dsm-market-sources {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.dsm-market-panel + .dsm-market-panel {
+  border-inline-start: 1px solid var(--dsw-alias-border-l2);
+  padding-inline-start: 18px;
+}
+
+.dsm-market-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dsm-market-panel h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.dsm-market-sources {
+  padding: 12px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 10px;
+}
+
+.dsm-market-filters label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.dsm-market-filters select {
+  min-width: 0;
+  width: 100%;
+  min-height: 32px;
+  padding: 3px 8px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 7px;
+  font: inherit;
+  color: inherit;
+  background: var(--dsw-alias-bg-base, Canvas);
+}
+
 .dsm-market-filters, .dsm-market-list, .dsm-market-copy {
   display: grid;
   gap: 8px;
@@ -471,7 +528,7 @@ export const SKILL_MANAGER_CSS = `
 }
 
 .dsm-market-list {
-  max-height: min(48vh, 460px);
+  max-height: min(52vh, 540px);
   overflow-y: auto;
 }
 
@@ -514,6 +571,15 @@ export const SKILL_MANAGER_CSS = `
   color: inherit;
   font-size: 11px;
   text-decoration: underline;
+}
+
+@media (max-width: 660px) {
+  .dsm-market-columns { grid-template-columns: minmax(0, 1fr); }
+  .dsm-market-panel + .dsm-market-panel {
+    border-inline-start: 0;
+    border-block-start: 1px solid var(--dsw-alias-border-l2);
+    padding: 16px 0 0;
+  }
 }
 
 @keyframes dsm-spin {

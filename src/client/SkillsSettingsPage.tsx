@@ -29,7 +29,6 @@ import type {
   WorkspaceOverrideState,
 } from '../core/types.js';
 import { rpc } from './rpc.js';
-import { SkillMarketDialog } from './SkillMarketDialog.js';
 
 type Translator = (key: string, params?: Record<string, unknown>) => string;
 type SkillFilterTab = 'all' | 'workspace' | 'user' | 'builtin' | 'disabled';
@@ -239,7 +238,6 @@ export function SkillsSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
   const [catalog, setCatalog] = useState<SkillCatalogResponse | null>(null);
   const [selectedWorkspace, setSelectedWorkspace] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [showMarket, setShowMarket] = useState(false);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [toast, setToast] = useState<ToastNotice | null>(null);
@@ -486,17 +484,6 @@ export function SkillsSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
 
   return (
     <div className="dsm" data-testid="dsh-skill-manager-skills">
-      {showMarket ? (
-        <SkillMarketDialog
-          ctx={ctx}
-          t={t}
-          onClose={() => setShowMarket(false)}
-          onInstalled={(name) => {
-            pushToast(t('market.installDone', { name }));
-            void loadCatalog(selectedWorkspace);
-          }}
-        />
-      ) : null}
       {/* Row 1: Scope selector — mirrors General Settings Language row */}
       <div className="dsm-row">
         <div className="dsm-row-text">
@@ -627,9 +614,6 @@ export function SkillsSettingsPage({ ctx, t }: { ctx: any; t: Translator }) {
         </div>
 
         <div className="dsm-toolbar-right">
-          <Button variant="outline" size="sm" icon={<IconGlobeOutlineRegular size={14} />} onClick={() => setShowMarket(true)}>
-            {t('market.title')}
-          </Button>
           <Tooltip label={t('common.refresh')} side="bottom" portal>
             <Button
               variant="ghost"

@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { sanitizeMarketRepositories } from './market.js';
 import type {
   SkillManagerState,
   SkillScopeGroup,
@@ -11,6 +12,7 @@ export const EMPTY_STATE: SkillManagerState = {
   globalDisabled: {},
   workspaces: {},
   customWorkspaces: [],
+  marketRepositories: [],
 };
 
 /**
@@ -245,6 +247,7 @@ export function sanitizeState(raw: unknown, platform: NodeJS.Platform = process.
     globalDisabled,
     workspaces,
     customWorkspaces,
+    marketRepositories: sanitizeMarketRepositories(input.marketRepositories),
   };
 }
 
